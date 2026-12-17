@@ -1,11 +1,9 @@
 # Pathfinder
 
-**Code gets written faster than anyone can read it.** Pathfinder is a Claude skill that turns a repository into one verified, explorable HTML page for the people who have to understand and review it.
+**Code gets written faster than anyone can read it.** Pathfinder is a Claude skill that turns a repository into a guided tour, architecture diagrams, step-by-step flows, traced business rules and a 3D city of the code
 
 It answers the questions a reviewer or new joiner actually has: what is this system, where should I look first, how does a request travel through it, and does the code do what the business asked?
-
-**[Live demo: Django-CRM](https://YOUR-ACCOUNT.github.io/pathfinder/django-crm.html)** · **[Live demo: Flask](https://YOUR-ACCOUNT.github.io/pathfinder/flask.html)**
-
+ 
 ![The Start here tour, moved through with the arrow keys](docs/img/start.gif)
 
 ## Why it is more than diagrams
