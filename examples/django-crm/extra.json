@@ -1,0 +1,31 @@
+{
+ "eventNotes": {
+  "pre_save": "Django signal before a model is saved; automation and ticket code listen to capture the old state.",
+  "post_save": "Django signal after a model is saved; automation rules and webhook events start here.",
+  "pre_delete": "Django signal before a record is deleted; ownership records are cleaned up.",
+  "post_delete": "Django signal after a record is deleted; ticket signals react.",
+  "m2m_changed": "Django signal when a many-to-many link changes, such as a ticket's assignees.",
+  "request_finished": "Django signal at the end of a request; referenced from the test helpers.",
+  "send_email_to_assigned_user": "Task: emails people when a record is assigned to them.",
+  "scan_for_breached_cases": "Scheduled every 5 minutes: escalates tickets past an SLA deadline.",
+  "send_csat_survey": "Task: sends a satisfaction survey for a ticket that was just closed.",
+  "notify_portal_contacts": "Task in the tickets app that notifies a ticket's portal contacts.",
+  "auto_stop_stale_timers": "Scheduled every 30 minutes: stops time-tracking timers left running past the limit.",
+  "send_email": "Task in the accounts app that sends an email.",
+  "send_invoice_to_client": "Task: emails an invoice to the client.",
+  "create_invoice_history": "Task: records a history entry for an invoice.",
+  "generate_recurring_invoices": "Scheduled daily at midnight: creates invoices from recurring templates.",
+  "check_overdue_invoices": "Scheduled daily at 1 AM: marks overdue invoices.",
+  "send_payment_reminder": "Task: sends one payment reminder.",
+  "process_payment_reminders": "Scheduled daily at 9 AM: works out which payment reminders are due.",
+  "check_expired_estimates": "Scheduled daily: marks expired estimates.",
+  "send_estimate_to_client": "Task: emails an estimate to the client.",
+  "notify_created": "Task: tells admins about an intake lead that still has no active owner.",
+  "send_enquired_again_email": "Task: tells a lead's owners that the same person enquired again.",
+  "remind_waiting_leads": "Scheduled every minute: reminds about leads that have waited longer than the organisation's setting.",
+  "send_webform_submission_email": "Task: tells a form's recipients that a lead or ticket came in.",
+  "deliver_webhook": "Task: makes one attempt at a webhook delivery.",
+  "dispatch_due_deliveries": "Scheduled every minute: queues webhook deliveries whose retry is due.",
+  "prune_webhook_deliveries": "Scheduled daily: deletes webhook delivery logs older than 30 days."
+ }
+}

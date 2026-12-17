@@ -1,0 +1,628 @@
+{
+ "backend/common/middleware/get_company.py#GetProfileAndOrg": {
+  "s": "Resolves who is calling and which organisation they act in, from a personal access token, a JWT or an organisation API key, and sets request.profile and request.org.",
+  "bc": "Every later check and filter depends on an organisation the server derived and verified, not one the client named."
+ },
+ "backend/common/middleware/rls_context.py#RequireOrgContext": {
+  "s": "Refuses a request with no organisation on any non-exempt path, sets the Postgres organisation variable for the request and clears it afterwards.",
+  "bc": "Row-level security only isolates tenants if the database is told the organisation on every request and forgets it after."
+ },
+ "backend/common/permissions.py#is_org_admin": {
+  "s": "Says whether a profile administers its organisation: role ADMIN, or the profile of a Django superuser.",
+  "bc": "One definition of admin, so a setting cannot be editable at one endpoint and refused at the next."
+ },
+ "backend/common/permissions.py#may_configure": {
+  "s": "Says whether a profile may change the organisation's configuration: an admin who is a person, not an app.",
+  "bc": "A leaked app key must not be able to reconfigure the organisation."
+ },
+ "backend/common/permissions.py#HasOrgContext": {
+  "s": "Permission class requiring an organisation context with an active profile.",
+  "bc": "Turns a token with no valid organisation into a clean 403 at the view."
+ },
+ "backend/common/permissions.py#IsOrgAdmin": {
+  "s": "Permission class for views only an organisation admin may call.",
+  "bc": "Settings and people management are for admins."
+ },
+ "backend/common/permissions.py#IsSuperAdmin": {
+  "s": "Permission class gating platform-level access on the explicit superuser flag.",
+  "bc": "Inferring super-admin from an email domain would hand platform-wide access to anyone who can get an address there."
+ },
+ "backend/common/lookups.py#get_scoped_or_404": {
+  "s": "Fetches one record by id inside an organisation, answering 404 for missing, cross-tenant and malformed ids.",
+  "bc": "A 403 would confirm the id exists in another tenant, and an uncaught error would be a 500."
+ },
+ "backend/common/lookups.py#get_on_visible_record_or_404": {
+  "s": "Fetches a comment or attachment only if it hangs off a record the caller may open.",
+  "bc": "A comment on a hidden record must be as invisible as the record."
+ },
+ "backend/common/tasks.py#set_rls_context": {
+  "s": "Sets the database organisation context for a background task.",
+  "bc": "Workers run no middleware; without this every org-scoped query finds nothing."
+ },
+ "backend/common/tasks.py#clear_rls_context": {
+  "s": "Clears the organisation context set for a task.",
+  "bc": "A pooled connection must not carry one tenant's context into the next job."
+ },
+ "backend/common/rls/__init__.py#get_enable_policy_sql": {
+  "s": "Builds the SQL that enables and forces row-level security on one table with isolation and insert-check policies.",
+  "bc": "The database enforces tenant isolation even if a view forgets a filter."
+ },
+ "backend/common/views/auth_views.py#OrgSwitchView": {
+  "s": "Issues new tokens for another organisation after checking the caller has an active profile there, and retires the old refresh token.",
+  "bc": "A person in several organisations acts in one at a time, and only where they are a member."
+ },
+ "backend/common/views/auth_views.py#OrgAwareTokenRefreshView": {
+  "s": "Refreshes tokens, re-checking the membership and blacklisting the presented refresh token.",
+  "bc": "Losing a membership must end access at the next refresh, and a stolen refresh token must stop working."
+ },
+ "backend/common/views/auth_views.py#MagicLinkVerifyView": {
+  "s": "Completes sign-in from an emailed link and issues tokens.",
+  "bc": "Sign-in without passwords."
+ },
+ "backend/common/views/auth_views.py#GoogleOAuthCallbackView": {
+  "s": "Completes Google sign-in and issues tokens with no organisation yet.",
+  "bc": "Lets people use an account they already have, while organisation choice stays a separate, checked step."
+ },
+ "backend/common/views/auth_views.py#LogoutView": {
+  "s": "Signs out by blacklisting the presented refresh token.",
+  "bc": "Signing out must end the session on the server, not only in the browser."
+ },
+ "backend/leads/access.py#visible_leads_qs": {
+  "s": "Returns the leads a profile may open: all in the organisation for an admin, otherwise those they created or are assigned.",
+  "bc": "The list, the board, the counts and the detail page must all agree on who sees a lead."
+ },
+ "backend/leads/access.py#has_lead_access": {
+  "s": "Answers whether a profile may open one lead, by the same rule as the queryset.",
+  "bc": "A lead the list withholds must not be readable by id."
+ },
+ "backend/leads/access.py#may_delete_lead": {
+  "s": "Says whether a profile may delete a lead: an admin or its creator.",
+  "bc": "An assignee was handed the work, not the right to erase it."
+ },
+ "backend/leads/services.py#convert_lead_to_account": {
+  "s": "Turns a lead into an account, a contact and optionally a deal, moves its history, and marks it converted.",
+  "bc": "A prospect becoming a customer must keep its history and must not create duplicates."
+ },
+ "backend/leads/services.py#conversion_refusal": {
+  "s": "Explains why the caller may not convert a lead, or returns nothing if they may.",
+  "bc": "Conversion joins an existing account by name; joining one the caller cannot open would hand it to them."
+ },
+ "backend/leads/intake.py#receive_lead": {
+  "s": "Creates or updates a lead from an incoming delivery and reports the result.",
+  "bc": "Leads from ad platforms and forms must land as real leads with an owner."
+ },
+ "backend/leads/views/lead_views.py#LeadListView": {
+  "s": "Lists the leads the caller may open and creates new ones.",
+  "bc": "The working list of prospects for a sales rep."
+ },
+ "backend/leads/views/lead_views.py#LeadDetailView": {
+  "s": "Reads, edits, converts and deletes one lead, and carries its comments and attachments.",
+  "bc": "Everything a rep does to one prospect."
+ },
+ "backend/leads/views/intake_public_views.py#LeadIntakePostView": {
+  "s": "Accepts a lead posted by an outside system to a public address, after checking the intake, its key and its limits.",
+  "bc": "Captures leads from ad platforms and forms without a signed-in user."
+ },
+ "backend/cases/access.py#has_case_write_access": {
+  "s": "Says whether a profile may change a ticket: an admin, its creator or an assignee.",
+  "bc": "Only the people working a ticket may change it."
+ },
+ "backend/cases/access.py#has_case_read_access": {
+  "s": "Says whether a profile may read a ticket: anyone who may write it, or a watcher.",
+  "bc": "Watchers follow a ticket without being able to change it."
+ },
+ "backend/cases/access.py#assert_case_delete_access": {
+  "s": "Raises 403 unless the profile is an admin or the ticket's creator.",
+  "bc": "An assignee may work a ticket but not destroy it."
+ },
+ "backend/cases/access.py#visible_cases_qs": {
+  "s": "Returns the tickets a profile may open.",
+  "bc": "The list and the detail page must agree on who sees a ticket."
+ },
+ "backend/cases/access.py#get_case_or_404": {
+  "s": "Fetches a ticket the caller may open, or answers 404.",
+  "bc": "A hidden ticket is the same as a missing one."
+ },
+ "backend/cases/tasks.py#scan_for_breached_cases": {
+  "s": "Every five minutes, escalates open tickets past an SLA deadline according to each organisation's policy.",
+  "bc": "Missed support promises must reach someone without anyone watching a queue."
+ },
+ "backend/cases/tasks.py#send_csat_survey": {
+  "s": "Sends a satisfaction survey for a ticket that was just closed.",
+  "bc": "The business measures how well support went."
+ },
+ "backend/webhooks/tasks.py#sign": {
+  "s": "Returns the HMAC-SHA256 signature of a timestamp and body under an endpoint's secret.",
+  "bc": "Receivers must be able to prove a call came from BottleCRM."
+ },
+ "backend/webhooks/tasks.py#attempt_delivery": {
+  "s": "Claims one pending delivery, sends it, and records success or schedules the next attempt.",
+  "bc": "Customers' systems must hear about changes even when they are briefly down."
+ },
+ "backend/webhooks/tasks.py#deliver_webhook": {
+  "s": "Sets the organisation context and makes one delivery attempt.",
+  "bc": "The immediate send after a change commits."
+ },
+ "backend/webhooks/tasks.py#dispatch_due_deliveries": {
+  "s": "Queues every pending delivery whose next attempt is due.",
+  "bc": "Retries, and recovery of attempts whose worker died."
+ },
+ "backend/webhooks/ssrf.py#is_blocked": {
+  "s": "Says whether an IP address is private, loopback or otherwise internal.",
+  "bc": "A customer-supplied URL must not reach the host's own network."
+ },
+ "backend/webhooks/ssrf.py#validate_url": {
+  "s": "Refuses a URL that is not a public HTTPS destination.",
+  "bc": "Endpoints are checked when saved as well as when sent."
+ },
+ "backend/webhooks/emit.py#queue_delivery": {
+  "s": "Creates a delivery row for an endpoint and queues its send on commit.",
+  "bc": "A webhook must describe a change that really happened."
+ },
+ "frontend/src/lib/api-helpers.ts#apiRequest": {
+  "s": "Calls the API from the web server with the access token from the cookies.",
+  "bc": "Every page's data goes through one place that attaches the session."
+ },
+ "frontend/src/lib/server/v2/leads.ts#listLeads": {
+  "s": "Fetches the lead list from the API for a page load.",
+  "bc": "The leads page shows what the API allows this person to see."
+ },
+ "backend/common/models.py#User": {
+  "s": "A person's sign-in identity, shared across every organisation they belong to.",
+  "bc": "One person can work in several organisations without several accounts."
+ },
+ "backend/common/models.py#Org": {
+  "s": "An organisation: the tenant every scoped record belongs to, with its settings, modules and API key.",
+  "bc": "The customer. Its id is what isolates one company's data from another's."
+ },
+ "backend/common/models.py#Profile": {
+  "s": "A user's membership of one organisation, with that membership's role and active flag.",
+  "bc": "Role and access belong to the membership, so the same person can be an admin in one organisation and a member in another."
+ },
+ "backend/common/models.py#Profile.is_admin": {
+  "bc": "Gives templates and serializers the same admin answer the permission checks use."
+ },
+ "backend/common/models.py#PeopleManager": {
+  "bc": "Lists of people to assign work to must not include machine accounts."
+ },
+ "backend/common/models.py#Tags": {
+  "bc": "Teams group and find records by their own labels."
+ },
+ "backend/common/models.py#Tags.name_error": {
+  "bc": "A tag name that cannot be stored is refused with a reason before anything is written."
+ },
+ "backend/common/models.py#Tags.archived_errors": {
+  "bc": "An archived tag must not come back into use through an import."
+ },
+ "backend/common/models.py#Comment": {
+  "bc": "People discuss a lead, ticket or deal on the record itself."
+ },
+ "backend/common/models.py#Comment.clean": {
+  "bc": "A comment must never attach to another organisation's record."
+ },
+ "backend/common/models.py#CommentFiles": {
+  "bc": "Files shared in a discussion stay inside the organisation."
+ },
+ "backend/common/models.py#Attachments": {
+  "bc": "Documents belong with the record they are about."
+ },
+ "backend/common/models.py#Attachments.clean": {
+  "bc": "An attachment must never attach to another organisation's record."
+ },
+ "backend/common/models.py#Document": {
+  "s": "A file stored for an organisation.",
+  "bc": "Teams keep shared documents next to their CRM records."
+ },
+ "backend/common/models.py#APISettings": {
+  "s": "An organisation's API key settings.",
+  "bc": "Integrations call the API as the organisation, without a person's sign-in."
+ },
+ "backend/common/models.py#MagicLinkToken": {
+  "bc": "Staff sign in without a password; each link works once."
+ },
+ "backend/common/models.py#PortalLoginToken": {
+  "bc": "Customers sign in to the portal with a one-time code."
+ },
+ "backend/common/models.py#Activity": {
+  "bc": "Every record shows who did what and when."
+ },
+ "backend/common/models.py#Notification": {
+  "bc": "People are told inside the app when something needs them."
+ },
+ "backend/common/models.py#DeviceToken": {
+  "bc": "The mobile app receives push notifications for the signed-in person."
+ },
+ "backend/common/models.py#Teams": {
+  "s": "A named group of profiles in an organisation.",
+  "bc": "Work is assigned to a team as well as to individuals."
+ },
+ "backend/common/models.py#ContactFormSubmission": {
+  "bc": "Enquiries from the public website are kept and followed up."
+ },
+ "backend/common/models.py#CustomFieldDefinition": {
+  "bc": "Each organisation records the extra fields its own business needs."
+ },
+ "backend/common/models.py#PersonalAccessToken": {
+  "bc": "Members run scripts and agents against the API without sharing their sign-in."
+ },
+ "backend/common/models.py#generate_pat_raw": {
+  "bc": "A token must be unguessable; only its hash is stored."
+ },
+ "backend/common/models.py#PersonalAccessToken.is_valid": {
+  "s": "Says whether the token is neither revoked nor expired.",
+  "bc": "A revoked or expired token must stop working at once."
+ },
+ "backend/common/models.py#CalendarFeedToken": {
+  "bc": "A member subscribes to their tasks from a calendar app with a secret address."
+ },
+ "backend/common/models.py#CalendarFeedToken.issue": {
+  "bc": "Issuing a new address must cut off the old one."
+ },
+ "backend/common/models.py#PortalAccessToken": {
+  "bc": "An anonymous portal request finds its organisation before any scoped query runs."
+ },
+ "backend/common/models.py#PackApplication": {
+  "bc": "There is a record of what an industry pack changed in an organisation."
+ },
+ "backend/common/models.py#InstalledApp": {
+  "bc": "An organisation is shaped for its trade by installing an industry app."
+ },
+ "backend/common/models.py#SavedView": {
+  "bc": "People return to the filters they use every day."
+ },
+ "backend/common/models.py#COMMENT_MAX_LENGTH": {
+  "bc": "Customers writing from the portal need room for a real message."
+ },
+ "backend/common/base.py#AssignableMixin": {
+  "bc": "Leads, tickets, deals and tasks are all handed to people and teams the same way."
+ },
+ "backend/common/base.py#AssignableMixin.get_team_and_assigned_users": {
+  "bc": "Notifications go to everyone responsible for a record."
+ },
+ "backend/common/base.py#BaseModel": {
+  "s": "Base for records: id, timestamps and who created and updated them.",
+  "bc": "Every record answers who made it and who last changed it."
+ },
+ "backend/common/base.py#BaseModel.save": {
+  "bc": "Audit fields are filled without each view remembering to."
+ },
+ "backend/common/base.py#BaseOrgModel": {
+  "bc": "A tenant-owned record always carries its organisation."
+ },
+ "backend/common/base.py#SAMPLE_DATA_HELP_TEXT": {
+  "bc": "Demo data installed by a pack must be told apart from real customer data so it can be cleared safely."
+ },
+ "backend/common/mixins.py#TimeAuditModel": {
+  "s": "Adds created and modified timestamps.",
+  "bc": "Records show when they were made and changed."
+ },
+ "backend/common/mixins.py#UserAuditModel": {
+  "s": "Adds created-by and updated-by.",
+  "bc": "Records show who made and changed them."
+ },
+ "backend/common/mixins.py#AuditModel": {
+  "s": "Combines the time and user audit fields.",
+  "bc": "One base for full audit columns."
+ },
+ "backend/common/manager.py#UserManager": {
+  "s": "Creates users keyed by email.",
+  "bc": "People are identified by their email address, not a username."
+ },
+ "backend/common/manager.py#UserManager.create_superuser": {
+  "s": "Creates a platform operator account.",
+  "bc": "Platform-level access is granted explicitly, by command."
+ },
+ "backend/common/modules.py#Module": {
+  "s": "One switchable product module, such as Tickets or Invoices.",
+  "bc": "An organisation uses only the parts of the CRM it needs."
+ },
+ "backend/common/modules.py#module_is_available": {
+  "s": "Says whether a module is switched on and available for an organisation.",
+  "bc": "A module that is off must be off everywhere: screens, API and background jobs."
+ },
+ "backend/common/modules.py#enabled_modules": {
+  "s": "Returns the modules an organisation has switched on.",
+  "bc": "Admins choose which parts of the product their team sees."
+ },
+ "backend/common/modules.py#available_modules": {
+  "s": "Returns the modules an organisation may use.",
+  "bc": "Some modules depend on others or on a grant."
+ },
+ "backend/common/modules.py#module_off_response": {
+  "s": "Builds the reply for a request to a module that is off.",
+  "bc": "A switched-off module reads as not there, with a clear message."
+ },
+ "backend/common/modules.py#route_refusal": {
+  "bc": "Switching a module off blocks its API, not only its screens."
+ },
+ "backend/common/modules.py#requirement_for": {
+  "bc": "Each route declares the module it belongs to in one table."
+ },
+ "backend/common/modules.py#Requires": {
+  "bc": "A route that needs two modules says which one is missing."
+ },
+ "backend/common/modules.py#only_available": {
+  "s": "Filters a list down to records whose module is on.",
+  "bc": "Search and dashboards must not surface records from a module that is off."
+ },
+ "backend/common/modules.py#org_of": {
+  "bc": "Module checks in list serializers must not slow the list."
+ },
+ "backend/common/audit_log.py#SecurityAuditLog": {
+  "bc": "Security events are kept so an incident can be investigated."
+ },
+ "backend/common/audit_log.py#AuditLogger": {
+  "bc": "Every security-relevant event is recorded the same way."
+ },
+ "backend/common/audit_log.py#AuditLogger.login_success": {
+  "bc": "Who signed in and from where is on record."
+ },
+ "backend/common/audit_log.py#AuditLogger.login_failure": {
+  "bc": "Refused sign-ins are visible, which is how guessing is noticed."
+ },
+ "backend/common/audit_log.py#AuditLogger.logout": {
+  "bc": "Session ends are on record."
+ },
+ "backend/common/audit_log.py#AuditLogger.org_switch": {
+  "bc": "Moving between organisations is on record."
+ },
+ "backend/common/audit_log.py#AuditLogger.token_refresh": {
+  "bc": "Token use can be reconstructed after an incident."
+ },
+ "backend/common/audit_log.py#AuditLogger.token_revoked": {
+  "bc": "Revocations are on record."
+ },
+ "backend/common/audit_log.py#AuditLogger.permission_denied": {
+  "bc": "Repeated refusals point to probing or to a broken rule."
+ },
+ "backend/common/audit_log.py#AuditLogger.cross_org_attempt": {
+  "bc": "An attempt to reach another organisation's data is the event the project most wants to see."
+ },
+ "backend/common/audit_log.py#AuditLogger.api_key_used": {
+  "bc": "Organisation key use is traceable."
+ },
+ "backend/common/audit_log.py#AuditLogger.api_key_invalid": {
+  "bc": "Bad keys are visible, which is how key guessing is noticed."
+ },
+ "backend/common/audit_log.py#AuditLogger.membership_revoked": {
+  "bc": "Removing someone's access is on record."
+ },
+ "backend/common/audit_log.py#AuditLogger.sample_data_cleared": {
+  "bc": "Bulk deletion of demo data is on record."
+ },
+ "backend/common/audit_log.py#AuditLogger.webhook_paused": {
+  "bc": "Admins can see why a webhook stopped."
+ },
+ "backend/common/audit_log.py#AuditLogger.webhook_taken_over": {
+  "bc": "A webhook's change of owner is on record."
+ },
+ "backend/common/audit_log.py#AuditLogger.record_merged": {
+  "bc": "A merge cannot be undone, so who merged what is kept."
+ },
+ "backend/common/audit_log.py#AuditLogger.feature_grant_changed": {
+  "bc": "Operator changes to what an organisation may use are on record."
+ },
+ "backend/common/audit_log.py#AuditLogger.modules_changed": {
+  "bc": "Switching product modules is on record."
+ },
+ "backend/common/audit_log.py#AuditLogger.app_changed": {
+  "bc": "Installing or removing an industry app is on record."
+ },
+ "backend/common/audit_log.py#AuditLogger.calendar_feed": {
+  "bc": "A secret calendar address being created or replaced is on record."
+ },
+ "backend/common/audit_log.py#AuditLogger.api_token_created": {
+  "bc": "New programmatic access is on record."
+ },
+ "backend/common/audit_log.py#AuditLogger.api_token_revoked": {
+  "bc": "Ending programmatic access is on record."
+ },
+ "backend/common/audit_log.py#AuditLogger.suspicious_activity": {
+  "bc": "Anything odd is flagged for review."
+ },
+ "backend/common/audit_log.py#LOGIN_FAILURE_ROWS_PER_IP_PER_HOUR": {
+  "bc": "Anonymous callers must not be able to fill the audit table."
+ },
+ "backend/common/utils.py#get_or_create_tags": {
+  "bc": "Tagging works the same on every kind of record."
+ },
+ "backend/common/utils.py#handle_m2m_assignment": {
+  "bc": "Assignees and teams set on a record must belong to the same organisation."
+ },
+ "backend/common/utils.py#validate_attachment": {
+  "bc": "A bad upload is refused before anything is stored."
+ },
+ "backend/common/utils.py#create_attachment": {
+  "bc": "Files attach to any record through one checked path."
+ },
+ "backend/common/utils.py#ATTACHMENT_MAX_BYTES": {
+  "s": "The largest attachment accepted.",
+  "bc": "Uploads must not exhaust storage."
+ },
+ "backend/common/utils.py#split_full_name": {
+  "bc": "Leads often arrive with one name field."
+ },
+ "backend/common/validators.py#validate_uuid": {
+  "bc": "A malformed id is a clear 400, not a server error."
+ },
+ "backend/common/validators.py#validate_uuid_list": {
+  "bc": "Bulk actions refuse bad ids before touching anything."
+ },
+ "backend/common/validators.py#normalize_phone": {
+  "bc": "The same phone number written two ways is recognised as one, which duplicate detection needs."
+ },
+ "backend/common/validators.py#validate_iana_timezone": {
+  "bc": "Deadlines and reports depend on the organisation's real time zone."
+ },
+ "backend/common/validators.py#validate_help_center_slug": {
+  "bc": "An organisation's public help address must not collide with the product's own routes."
+ },
+ "backend/common/validators.py#HELP_CENTER_RESERVED_SLUGS": {
+  "bc": "Nobody may claim an address that would shadow the product or mislead visitors."
+ },
+ "backend/common/org_time.py#resolve_timezone_name": {
+  "bc": "Each organisation's day starts at its own midnight."
+ },
+ "backend/common/org_time.py#activate_org_timezone": {
+  "bc": "Today's date in a request means today where the organisation is."
+ },
+ "backend/common/org_time.py#org_timezone": {
+  "bc": "Background jobs compute due dates in the organisation's own day."
+ },
+ "backend/common/org_time.py#selectable_timezones": {
+  "bc": "Admins pick their time zone from a list."
+ },
+ "backend/common/org_time.py#canonical_timezone": {
+  "bc": "Old zone names keep working."
+ },
+ "backend/common/request_meta.py#client_ip": {
+  "bc": "Rate limits and the audit log need the real visitor address, not the proxy's, and must not trust a forged header."
+ },
+ "backend/common/request_meta.py#user_agent": {
+  "bc": "Audit entries record what client was used."
+ },
+ "backend/common/request_meta.py#referer": {
+  "bc": "Form submissions record where the visitor came from."
+ },
+ "backend/common/request_meta.py#RELAY_SECRET_HEADER": {
+  "bc": "Only the project's own web server may vouch for a visitor's address."
+ },
+ "backend/common/phones.py#to_e164": {
+  "bc": "Phone numbers are stored in one international format so they can be matched and dialled."
+ },
+ "backend/common/phones.py#set_phone_e164": {
+  "bc": "A national number is read in the organisation's own country."
+ },
+ "backend/common/permissions.py#may_admin": {
+  "bc": "Apps may read admin screens but not change configuration."
+ },
+ "backend/common/permissions.py#can_mass_import": {
+  "bc": "Bulk creation by import is limited to those trusted with it."
+ },
+ "backend/common/tasks.py#send_magic_link_email": {
+  "bc": "Sign-in links reach people by email."
+ },
+ "backend/common/tasks.py#send_portal_login_email": {
+  "bc": "Customers receive their portal sign-in code."
+ },
+ "backend/common/tasks.py#send_welcome_email": {
+  "bc": "New members are told they have been added."
+ },
+ "backend/common/tasks.py#remove_users": {
+  "bc": "Leaving a team removes access to the team's records."
+ },
+ "backend/common/tasks.py#update_team_users": {
+  "bc": "Joining a team gives access to the team's records."
+ },
+ "backend/common/tasks.py#purge_read_notifications": {
+  "bc": "Old read notifications do not pile up."
+ },
+ "backend/common/tasks.py#flush_expired_refresh_tokens": {
+  "bc": "Expired token records do not pile up."
+ },
+ "backend/leads/models.py#Lead": {
+  "s": "A prospect: a person or company that might become a customer.",
+  "bc": "The start of the sales pipeline."
+ },
+ "backend/leads/models.py#Lead.is_stale": {
+  "bc": "Reps see which prospects have gone quiet."
+ },
+ "backend/leads/models.py#Lead.is_follow_up_overdue": {
+  "bc": "Promised follow-ups are not forgotten."
+ },
+ "backend/leads/models.py#LeadPipeline": {
+  "bc": "Each organisation shapes its own sales stages."
+ },
+ "backend/leads/models.py#LeadStage": {
+  "bc": "A lead's stage is a column on the board."
+ },
+ "backend/leads/models.py#LeadSource": {
+  "bc": "Marketing sees where leads come from, in the organisation's own terms."
+ },
+ "backend/leads/models.py#LeadIntake": {
+  "bc": "Outside systems deliver leads to a stable address whose key can be replaced."
+ },
+ "backend/leads/models.py#LeadIntake.drop_old_events": {
+  "bc": "Delivery logs hold personal data and are not kept longer than needed."
+ },
+ "backend/leads/models.py#LeadIntakeEvent": {
+  "bc": "Every delivery is logged, so a lost or refused lead can be explained."
+ },
+ "backend/cases/models.py#Case": {
+  "s": "A support ticket, with priority, status, assignees and SLA deadlines.",
+  "bc": "Customer problems are tracked to resolution against promised times."
+ },
+ "backend/cases/models.py#Case.is_sla_first_response_breached": {
+  "bc": "Support sees which tickets missed the promised first reply."
+ },
+ "backend/cases/models.py#Case.is_sla_resolution_breached": {
+  "bc": "Support sees which tickets missed the promised fix time."
+ },
+ "backend/cases/models.py#Case.is_sla_first_response_at_risk": {
+  "bc": "Agents are warned before a promise is broken."
+ },
+ "backend/cases/models.py#Case.is_sla_resolution_at_risk": {
+  "bc": "Agents are warned before a promise is broken."
+ },
+ "backend/cases/models.py#Case.first_response_sla_deadline": {
+  "bc": "Deadlines count business hours, not nights and weekends."
+ },
+ "backend/cases/models.py#Case.resolution_sla_deadline": {
+  "bc": "Deadlines count business hours, not nights and weekends."
+ },
+ "backend/cases/models.py#Case.ancestor_ids": {
+  "bc": "A ticket cannot be made its own parent."
+ },
+ "backend/cases/models.py#CaseWatcher": {
+  "bc": "People follow a ticket without owning it."
+ },
+ "backend/cases/models.py#CsatSurvey": {
+  "bc": "Customers rate how their ticket was handled."
+ },
+ "backend/cases/models.py#Solution": {
+  "bc": "Answers are written once and reused in the help centre."
+ },
+ "backend/cases/models.py#Solution.publish": {
+  "bc": "Only approved answers reach customers."
+ },
+ "backend/cases/models.py#CasePipeline": {
+  "bc": "Each organisation shapes its own ticket stages."
+ },
+ "backend/cases/models.py#CaseStage": {
+  "bc": "A ticket's stage is a column on the board."
+ },
+ "backend/cases/models.py#ReopenPolicy": {
+  "bc": "A customer replying to a closed ticket reopens it, within limits the organisation sets."
+ },
+ "backend/cases/models.py#EscalationPolicy": {
+  "bc": "Each organisation decides who hears about a missed deadline, per priority."
+ },
+ "backend/cases/models.py#InboundMailbox": {
+  "bc": "Customers open tickets by emailing a support address."
+ },
+ "backend/cases/models.py#EmailMessage": {
+  "bc": "The email conversation on a ticket is kept."
+ },
+ "backend/cases/models.py#RoutingRule": {
+  "bc": "New tickets reach the right person without a dispatcher."
+ },
+ "backend/cases/models.py#RoutingRuleState": {
+  "bc": "Round-robin assignment remembers whose turn it is."
+ },
+ "backend/cases/models.py#TimeEntry": {
+  "bc": "Time spent on tickets and projects is logged for billing and reporting."
+ },
+ "backend/contacts/models.py#Contact": {
+  "s": "A person at a customer or prospect.",
+  "bc": "The people the team talks to, linked to their account."
+ },
+ "frontend/src/lib/api-errors.ts#apiStatus": {
+  "bc": "Pages react differently to 403, 404 and a network failure."
+ },
+ "frontend/src/lib/api-errors.ts#apiErrorBody": {
+  "bc": "Forms show the API's own field errors."
+ },
+ "frontend/src/lib/api-errors.ts#firstMessage": {
+  "bc": "A form shows one message per field."
+ }
+}

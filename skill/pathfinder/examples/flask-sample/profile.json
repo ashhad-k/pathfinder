@@ -1,0 +1,64 @@
+{
+ "name": "Flask and its tutorial app",
+ "keep": [
+  "examples/tutorial/flaskr/**"
+ ],
+ "slices": [
+  [
+   "examples/tutorial/flaskr/**",
+   "tutorial app"
+  ],
+  [
+   "src/flask/sansio/**",
+   "sans-IO core"
+  ],
+  [
+   "src/flask/json/**",
+   "JSON"
+  ],
+  [
+   "src/flask/cli.py",
+   "command line"
+  ],
+  [
+   "src/flask/sessions.py",
+   "sessions"
+  ],
+  [
+   "src/flask/ctx.py",
+   "contexts and globals"
+  ],
+  [
+   "src/flask/globals.py",
+   "contexts and globals"
+  ],
+  [
+   "src/flask/app.py",
+   "request handling"
+  ],
+  [
+   "src/flask/wrappers.py",
+   "request handling"
+  ],
+  [
+   "src/flask/blueprints.py",
+   "blueprints"
+  ],
+  [
+   "src/flask/templating.py",
+   "templates"
+  ],
+  [
+   "src/flask/**",
+   "helpers and config"
+  ]
+ ],
+ "guard": {
+  "name": "view decorator"
+ },
+ "facts": {
+  "tablesFrom": [
+   "examples/tutorial/flaskr/schema.sql"
+  ]
+ }
+}

@@ -1,0 +1,102 @@
+{
+  "_about": "Example profile.json for a Node/Express API with Cedar authorisation, a Vite front end and an event schema registry: the shape of codebase Pathfinder was first built for. It was reconstructed from that page's vocabulary, not from the repository, so check every path and pattern against the code before relying on it. Keys starting with _ are comments and are ignored.",
+
+  "name": "Omada Agent Governance",
+  "include": ["server"],
+  "root": "server",
+
+  "kinds": {
+    "order": ["entry", "routes", "middleware", "domain lib", "events", "jobs", "sync engine", "integrations", "data-access", "db", "other"],
+    "rules": [
+      ["server/index.js", "entry"],
+      ["server/job-runner-worker.js", "entry"],
+      ["server/sync-worker.js", "entry"],
+      ["server/db.js", "db"],
+      ["server/routes/**", "routes"],
+      ["server/middleware/**", "middleware"],
+      ["server/lib/data-access/**", "data-access"],
+      ["server/lib/events/**", "events"],
+      ["server/lib/jobs/**", "jobs"],
+      ["server/lib/sync/**", "sync engine"],
+      ["server/sync-*", "sync engine"],
+      ["server/integrations/**", "integrations"],
+      ["server/lib/**", "domain lib"],
+      ["server/**", "other"]
+    ]
+  },
+
+  "layerRules": [
+    {"to": "routes", "notFrom": ["routes", "entry"]},
+    {"from": "data-access", "to": "middleware"}
+  ],
+  "layerText": "A file that is neither a route nor an entry point importing a route file, or a data-access file importing middleware.",
+  "layerShort": "into routes or middleware",
+  "layerNote": "A red outline marks imports that point back into `routes` or from `data-access` into `middleware`.",
+
+  "guard": {
+    "name": "Cedar action",
+    "_patterns": "Group 1 is the action. A constant such as GRAPH_ACTIONS.read is resolved to its value and shown as 'via constant'.",
+    "patterns": ["cedarAuth\\(\\s*([^,)]+)"],
+    "enforced": "requireEnforcedAllow\\s*:\\s*true",
+    "resource": "resourceType\\s*:\\s*['\"]([^'\"]+)",
+    "enforcedText": "requireEnforcedAllow is on",
+    "fileHow": "Set router-wide by `router.use(cedarAuth(...))`."
+  },
+
+  "owners": {
+    "name": "Owner service",
+    "source": "openapi-route-groups.yaml",
+    "_rules": "Read openapi-route-groups.yaml and write one rule per group: a route-path glob (starts with /) or a route-file glob, then the owning service.",
+    "rules": [
+      ["/api/graph/today*", "Action Center / Workflow Service"],
+      ["/api/work-packets*", "Action Center / Workflow Service"],
+      ["/api/graph/*", "Graph Query Service"]
+    ]
+  },
+
+  "events": {
+    "registry": "server/lib/events/event-schema-registry.js",
+    "_publish": "The last group is the event name, quoted, or a constant that resolves to it.",
+    "publish": ["publishEvent\\(\\s*(?:[\\w.]+\\s*,\\s*)?(?:\\{[^{}]*?\\btype\\s*:\\s*)?([\\w.'\"]+)"]
+  },
+
+  "cfg": {
+    "defaultModule": "server/lib/risk-engine.js",
+    "sliceText": "Slices are inferred from names: a folder under lib/ or integrations/, plus routes, data-access and other files whose names start with the same word.",
+    "modulesLede": "The import graph of `server/`, tests excluded. Static, re-export and dynamic `import()` of relative paths count as edges.",
+    "notes": {
+      "cbHow": "A function whose doc comment does not say who calls it.",
+      "none": "This export has no doc comment. The repo asks exported functions to carry Called by and Business case notes, so this one is worth a look."
+    },
+    "routes": {
+      "client": "Browser sends",
+      "lede": "Every Express route the generator found. One square is one route: see which service owns it, which Cedar action guards it, and where none was found.",
+      "how": "Routes are found by reading `app.use(...)` in `server/index.js`, nested `router.use(...)` mounts, and each `router.get/post/put/patch/delete(...)` call. \"Via constant\" means the route passes a constant such as `GRAPH_ACTIONS.read`, shown here as its value. \"Router-wide\" means a `router.use(cedarAuth(...))` covers the file. \"Not found here\" can mean the route checks access another way, so read the route before concluding it is open. Owners come from `openapi-route-groups.yaml`."
+    },
+    "proxy": {
+      "_note": "The scanner fills this in by itself when it finds a Vite proxy table; listed here to show the wording.",
+      "name": "Vite dev proxy", "short": "Vite", "colorBy": "Dev proxy",
+      "yes": "Forwarded", "no": "Not forwarded",
+      "noLong": "Not forwarded, so the SPA cannot reach it in local development",
+      "noLabel": "Not forwarded by Vite", "noSub": "the SPA cannot reach them locally",
+      "stepYes": "Forwards it to the API", "stepNo": "Does not forward it, so the SPA cannot reach it in local development"
+    },
+    "events": {
+      "publishCall": "publishEvent call",
+      "consumerDir": "server/lib/events/consumers",
+      "flow": "eventflow",
+      "defaultType": "sync.run.completed",
+      "autoCol": "At onboarding",
+      "autoYes": "Created at onboarding",
+      "autoNo": "Not created at onboarding",
+      "autoYesLong": "Created for every new tenant at onboarding",
+      "autoTile": "made at onboarding",
+      "noSub": "None. A tenant or an admin has to create one before anything receives it.",
+      "noneWhy": "a tenant or an admin has to subscribe",
+      "srcText": "The `source` written beside them in `event-schema-registry.js`.",
+      "lede": "Who emits each event type, the bus it travels on, and who listens. Read from `event-schema-registry.js`, the subscriptions the code creates and the built-in consumers.",
+      "subHow": "Subscriptions belong to one tenant. \"At onboarding\" means `server/lib/auth/customer-onboarding.js` calls the function for every new tenant. \"Enabled when created\" is the value written on creation; a tenant or an administrator can change it later. An event reaches a consumer only through an enabled subscription.",
+      "conHow": "Registered by `server/lib/events/register-all-consumers.js` in the API and the job runner. \"Checked at boot\" pairs must be registered or the process refuses to start."
+    }
+  }
+}

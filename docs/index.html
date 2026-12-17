@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pathfinder demos</title>
+<meta name="description" content="One verified, explorable page for a codebase you did not write. Two demos built from public repositories.">
+<style>
+  :root { --text: #122032; --muted: #52647a; --line: #cfdbe8; --panel: #f6f9fd; --accent: #1f5fae; --bg: #e9f0f8; }
+  @media (prefers-color-scheme: dark) {
+    :root { --text: #e6eef8; --muted: #9fb3c8; --line: #2a3f58; --panel: #14243a; --accent: #7fb8ff; --bg: #0f1b2b; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 17px/1.55 system-ui, -apple-system, "Segoe UI", sans-serif; color: var(--text); background: var(--bg); }
+  main { max-width: 960px; margin: 0 auto; padding: 64px 24px 80px; }
+  .kick { font-size: 13px; font-weight: 800; letter-spacing: .08em; text-transform: uppercase; color: var(--accent); margin: 0 0 10px; }
+  h1 { font-size: clamp(34px, 6vw, 50px); line-height: 1.08; letter-spacing: -0.02em; margin: 0 0 16px; text-wrap: balance; }
+  p.lede { font-size: 20px; color: var(--muted); margin: 0 0 36px; max-width: 700px; }
+  .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+  a.card { display: flex; flex-direction: column; text-decoration: none; color: inherit; background: var(--panel); border: 1px solid var(--line); border-radius: 18px; padding: 22px 24px; transition: border-color .15s, transform .15s; }
+  a.card:hover, a.card:focus-visible { border-color: var(--accent); transform: translateY(-2px); outline: none; }
+  .card b { font-size: 21px; margin-bottom: 6px; }
+  .card span { color: var(--muted); font-size: 15.5px; flex: 1; }
+  .card em { margin-top: 16px; font-style: normal; font-weight: 700; color: var(--accent); }
+  img { width: 100%; height: auto; border-radius: 18px; border: 1px solid var(--line); margin: 36px 0 0; display: block; }
+  footer { margin-top: 32px; color: var(--muted); font-size: 15px; }
+  footer a { color: var(--accent); }
+  @media (prefers-reduced-motion: reduce) { a.card { transition: none; } a.card:hover { transform: none; } }
+</style>
+</head>
+<body>
+<main>
+  <p class="kick">Pathfinder</p>
+  <h1>One verified page for a codebase you did not write</h1>
+  <p class="lede">These two were built from public repositories. Open one and start with the tour; the arrow keys move through it.</p>
+  <div class="cards">
+    <a class="card" href="django-crm.html">
+      <b>Django-CRM</b>
+      <span>A multi-tenant CRM with a Django REST API and a SvelteKit web app. 925 files, 313 routes, six walk-throughs and seven requirements with 43 rules.</span>
+      <em>Open the page &rarr;</em>
+    </a>
+    <a class="card" href="flask.html">
+      <b>Flask</b>
+      <span>The framework and its tutorial app. A small example, thin on purpose, that shows what the coverage report asks for next.</span>
+      <em>Open the page &rarr;</em>
+    </a>
+  </div>
+  <img src="img/tour.jpg" width="1760" height="990" alt="The Start here tour of a Pathfinder page, showing a system context diagram beside its explanation">
+  <footer>The demo pages embed source excerpts of MicroPyramid/Django-CRM (MIT) and pallets/flask (BSD 3-Clause). <a href="https://github.com/YOUR-ACCOUNT/pathfinder">Source and install instructions</a>.</footer>
+</main>
+</body>
+</html>

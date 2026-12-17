@@ -1,0 +1,903 @@
+[
+ {
+  "id": "request_path",
+  "title": "What happens on one API request",
+  "part": "Tenancy and sign-in",
+  "sub": "Every request is tied to one organisation before any view runs. The API reads the organisation from the signed token, checks the membership is still active, and tells the database which organisation's rows this connection may see.",
+  "lanes": [
+   [
+    "Browser",
+    "v"
+   ],
+   [
+    "Web server",
+    "p"
+   ],
+   [
+    "API",
+    "b"
+   ],
+   [
+    "Postgres",
+    "t"
+   ]
+  ],
+  "steps": [
+   {
+    "f": 0,
+    "t": 1,
+    "l": "open /leads",
+    "n": "The SvelteKit server hook reads the access token from an http-only cookie. A request with no token to a page that is not public is redirected to sign-in.",
+    "ev": [
+     {
+      "p": "frontend/src/hooks.server.ts",
+      "l": 243,
+      "s": "event.cookies.get('jwt_access')"
+     },
+     {
+      "p": "frontend/src/hooks.server.ts",
+      "l": 411,
+      "s": "throw redirect(307, '/login')"
+     }
+    ]
+   },
+   {
+    "f": 1,
+    "t": 2,
+    "l": "GET /api/leads/ + Bearer",
+    "n": "Pages load their data on the server. The page's load calls a data function, which calls apiRequest; that attaches the token as a Bearer header.",
+    "ev": [
+     {
+      "p": "frontend/src/routes/(app)/leads/+page.server.ts",
+      "l": 22,
+      "s": "export const load"
+     },
+     {
+      "p": "frontend/src/lib/server/v2/leads.ts",
+      "l": 114,
+      "s": "export async function listLeads"
+     },
+     {
+      "p": "frontend/src/lib/api-helpers.ts",
+      "l": 83,
+      "s": "requestHeaders['Authorization']"
+     }
+    ]
+   },
+   {
+    "f": 2,
+    "t": 2,
+    "l": "who, and which org",
+    "n": "GetProfileAndOrg decodes the token and takes org_id from its signed payload, never from a header or the body. A personal access token is tried first so it is never handed to the JWT decoder.",
+    "ev": [
+     {
+      "p": "backend/common/middleware/get_company.py",
+      "l": 256,
+      "s": "org_id = access_token.get(\"org_id\")"
+     },
+     {
+      "p": "backend/common/middleware/get_company.py",
+      "l": 127,
+      "s": "raw_pat = self._extract_pat(request)"
+     },
+     {
+      "p": "backend/crm/settings.py",
+      "l": 102,
+      "s": "common.middleware.get_company.GetProfileAndOrg"
+     }
+    ]
+   },
+   {
+    "f": 2,
+    "t": 3,
+    "l": "is the membership active",
+    "n": "The claim is not trusted alone: an active Profile for this user in this organisation must exist now. A membership revoked after the token was issued stops working on the next request.",
+    "ev": [
+     {
+      "p": "backend/common/middleware/get_company.py",
+      "l": 267,
+      "s": "user_id=user_id, org_id=org_id, is_active=True"
+     },
+     {
+      "p": "backend/common/middleware/get_company.py",
+      "l": 270,
+      "s": "request.org = profile.org"
+     }
+    ]
+   },
+   {
+    "f": 2,
+    "t": 3,
+    "l": "set app.current_org",
+    "n": "RequireOrgContext refuses a non-exempt path with 403 if no organisation was resolved, then sets the Postgres session variable every row-level security policy reads.",
+    "ev": [
+     {
+      "p": "backend/common/middleware/rls_context.py",
+      "l": 242,
+      "s": "set_config('app.current_org', %s, false)"
+     },
+     {
+      "p": "backend/common/middleware/rls_context.py",
+      "l": 207,
+      "s": "status=403"
+     },
+     {
+      "p": "backend/crm/settings.py",
+      "l": 103,
+      "s": "common.middleware.rls_context.RequireOrgContext"
+     }
+    ]
+   },
+   {
+    "f": 2,
+    "t": 2,
+    "l": "permission classes",
+    "n": "The view requires a signed-in user and an organisation context with an active profile. Role and per-record checks happen inside the view.",
+    "ev": [
+     {
+      "p": "backend/leads/views/lead_views.py",
+      "l": 227,
+      "s": "permission_classes = (IsAuthenticated, HasOrgContext)"
+     },
+     {
+      "p": "backend/common/permissions.py",
+      "l": 95,
+      "s": "class HasOrgContext"
+     }
+    ]
+   },
+   {
+    "f": 2,
+    "t": 3,
+    "l": "leads this person may open",
+    "n": "The list starts from visible_leads_qs: filtered by organisation in code, then narrowed to the caller's own and assigned leads unless they are an admin. The database policy filters by organisation again.",
+    "ev": [
+     {
+      "p": "backend/leads/access.py",
+      "l": 53,
+      "s": "qs = Lead.objects.filter(org=profile.org)"
+     },
+     {
+      "p": "backend/leads/access.py",
+      "l": 43,
+      "s": "def visible_leads_qs"
+     },
+     {
+      "p": "backend/common/rls/__init__.py",
+      "l": 270,
+      "s": "CREATE POLICY {ISOLATION_POLICY}"
+     }
+    ]
+   },
+   {
+    "f": 2,
+    "t": 3,
+    "l": "clear the org on the way out",
+    "n": "The session variable is reset in a finally block, so a pooled connection never carries one organisation's context into the next request.",
+    "ev": [
+     {
+      "p": "backend/common/middleware/rls_context.py",
+      "l": 251,
+      "s": "set_config('app.current_org', '', false)"
+     },
+     {
+      "p": "backend/common/middleware/rls_context.py",
+      "l": 223,
+      "s": "finally:"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "signin",
+  "title": "Signing in and choosing an organisation",
+  "part": "Tenancy and sign-in",
+  "sub": "Sign-in proves who you are; it does not yet say which organisation you are acting in. The organisation is a claim in the token, added when you pick one, and re-checked every time the token is refreshed.",
+  "lanes": [
+   [
+    "Browser",
+    "v"
+   ],
+   [
+    "API",
+    "b"
+   ],
+   [
+    "Postgres",
+    "t"
+   ],
+   [
+    "Google",
+    "o"
+   ]
+  ],
+  "steps": [
+   {
+    "f": 0,
+    "t": 1,
+    "l": "magic link or Google",
+    "n": "A person signs in with an emailed link or code, or with Google. There are no passwords to steal.",
+    "ev": [
+     {
+      "p": "backend/common/views/auth_views.py",
+      "l": 779,
+      "s": "class MagicLinkRequestView"
+     },
+     {
+      "p": "backend/common/views/auth_views.py",
+      "l": 855,
+      "s": "class MagicLinkVerifyView"
+     }
+    ]
+   },
+   {
+    "f": 1,
+    "t": 3,
+    "l": "is the email verified",
+    "n": "A Google sign-in is accepted only when Google says the email address is verified, so an unverified address cannot claim an existing account.",
+    "ev": [
+     {
+      "p": "backend/common/views/auth_views.py",
+      "l": 81,
+      "s": "def _google_email_is_verified"
+     }
+    ]
+   },
+   {
+    "f": 1,
+    "t": 0,
+    "r": 1,
+    "l": "tokens, no org yet",
+    "n": "A fresh Google sign-in gets tokens with no organisation claim. Such a token can only reach the few endpoints that do not need an organisation.",
+    "ev": [
+     {
+      "p": "backend/common/views/auth_views.py",
+      "l": 276,
+      "s": "OrgAwareRefreshToken.for_user_and_org(user, None)"
+     },
+     {
+      "p": "backend/common/serializer.py",
+      "l": 63,
+      "s": "def for_user_and_org"
+     }
+    ]
+   },
+   {
+    "f": 0,
+    "t": 1,
+    "l": "POST /auth/switch-org",
+    "n": "Choosing an organisation asks for new tokens. The API checks the caller has an active profile there before it issues anything.",
+    "ev": [
+     {
+      "p": "backend/common/views/auth_views.py",
+      "l": 637,
+      "s": "class OrgSwitchView"
+     },
+     {
+      "p": "backend/common/views/auth_views.py",
+      "l": 741,
+      "s": "user=request.user, org_id=org_id, is_active=True"
+     }
+    ]
+   },
+   {
+    "f": 1,
+    "t": 0,
+    "r": 1,
+    "l": "tokens with org_id",
+    "n": "The new tokens carry org_id and the role. The role in the token is for display; permission checks read the profile from the database.",
+    "ev": [
+     {
+      "p": "backend/common/serializer.py",
+      "l": 87,
+      "s": "token[\"org_id\"] = org_id"
+     },
+     {
+      "p": "backend/common/serializer.py",
+      "l": 106,
+      "s": "token[\"role\"] = profile.role"
+     }
+    ]
+   },
+   {
+    "f": 0,
+    "t": 1,
+    "l": "refresh after an hour",
+    "n": "Access tokens last an hour. Refreshing re-checks the membership: if it was revoked, the refresh is refused and recorded.",
+    "ev": [
+     {
+      "p": "backend/crm/settings.py",
+      "l": 647,
+      "s": "\"ACCESS_TOKEN_LIFETIME\""
+     },
+     {
+      "p": "backend/common/views/auth_views.py",
+      "l": 442,
+      "s": "class OrgAwareTokenRefreshView"
+     },
+     {
+      "p": "backend/common/views/auth_views.py",
+      "l": 515,
+      "s": "Membership revoked for org"
+     }
+    ]
+   },
+   {
+    "f": 1,
+    "t": 2,
+    "l": "retire the old refresh token",
+    "n": "Each refresh blacklists the token it was given and issues a new one, so a stolen refresh token stops working as soon as the real client refreshes.",
+    "ev": [
+     {
+      "p": "backend/common/views/auth_views.py",
+      "l": 532,
+      "s": "token.blacklist()"
+     },
+     {
+      "p": "backend/crm/settings.py",
+      "l": 651,
+      "s": "\"BLACKLIST_AFTER_ROTATION\": True"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "convert_lead",
+  "title": "Converting a lead into a customer",
+  "part": "Sales",
+  "sub": "Marking a lead converted creates or joins an account, creates or links a contact, optionally opens a deal, and carries the history across. It happens in one transaction and is refused if it would hand the caller an account they cannot open.",
+  "lanes": [
+   [
+    "Browser",
+    "v"
+   ],
+   [
+    "API",
+    "b"
+   ],
+   [
+    "Postgres",
+    "t"
+   ],
+   [
+    "Worker",
+    "o"
+   ]
+  ],
+  "steps": [
+   {
+    "f": 0,
+    "t": 1,
+    "l": "PATCH lead: status converted",
+    "n": "The lead detail view first finds the lead among those the caller may open; a hidden lead is the same 404 as a missing one.",
+    "ev": [
+     {
+      "p": "backend/leads/views/lead_views.py",
+      "l": 571,
+      "s": "visible = access.visible_leads_qs(self.request.profile)"
+     }
+    ]
+   },
+   {
+    "f": 1,
+    "t": 2,
+    "l": "one transaction",
+    "n": "A request that converts runs inside a transaction and locks the lead, so two people converting the same lead cannot both create an account.",
+    "ev": [
+     {
+      "p": "backend/leads/views/lead_views.py",
+      "l": 91,
+      "s": "with transaction.atomic():"
+     },
+     {
+      "p": "backend/leads/views/lead_views.py",
+      "l": 70,
+      "s": "def _atomic_when_converting"
+     }
+    ]
+   },
+   {
+    "f": 1,
+    "t": 2,
+    "l": "may they have that account",
+    "n": "Conversion joins an existing account of the same name. If the caller cannot open that account the conversion is refused before anything is written, including the other fields sent with it.",
+    "ev": [
+     {
+      "p": "backend/leads/services.py",
+      "l": 47,
+      "s": "if not has_account_access(request.profile, account):"
+     },
+     {
+      "p": "backend/leads/views/lead_views.py",
+      "l": 110,
+      "s": "refusal = conversion_refusal(request, lead)"
+     }
+    ]
+   },
+   {
+    "f": 1,
+    "t": 2,
+    "l": "account: create or join",
+    "n": "The account is matched by name within the caller's organisation, case-insensitively, and created only when there is none.",
+    "ev": [
+     {
+      "p": "backend/leads/services.py",
+      "l": 104,
+      "s": "account, created = Account.objects.get_or_create("
+     }
+    ]
+   },
+   {
+    "f": 1,
+    "t": 2,
+    "l": "contact: create or link",
+    "n": "A contact is created from the lead's email, or the existing contact with that email is linked. Comments and attachments move to the account.",
+    "ev": [
+     {
+      "p": "backend/leads/services.py",
+      "l": 154,
+      "s": "contact, contact_created = Contact.objects.get_or_create("
+     }
+    ]
+   },
+   {
+    "f": 1,
+    "t": 2,
+    "l": "deal, if there is an amount",
+    "n": "A deal is opened when the lead carries an amount, with the lead's assignees.",
+    "ev": [
+     {
+      "p": "backend/leads/services.py",
+      "l": 224,
+      "s": "opportunity = Opportunity.objects.create("
+     }
+    ]
+   },
+   {
+    "f": 1,
+    "t": 2,
+    "l": "lead is now converted",
+    "n": "Only at the end is the lead's status set, so a failure anywhere above leaves the lead as it was.",
+    "ev": [
+     {
+      "p": "backend/leads/services.py",
+      "l": 249,
+      "s": "lead_obj.status = \"converted\""
+     }
+    ]
+   },
+   {
+    "f": 1,
+    "t": 3,
+    "l": "notify assignees after commit",
+    "n": "Emails are queued after the transaction commits: a conversion that rolls back sends nothing.",
+    "ev": [
+     {
+      "p": "backend/leads/views/lead_views.py",
+      "l": 1127,
+      "s": "convert_lead_to_account(lead_obj, request)"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "lead_intake",
+  "title": "A lead arriving from another system",
+  "part": "Sales",
+  "sub": "Ad platforms and forms post leads to a public address. There is no sign-in, so the address carries the organisation, a shared key proves the sender, and a repeated delivery is recognised.",
+  "lanes": [
+   [
+    "Outside system",
+    "p"
+   ],
+   [
+    "API",
+    "b"
+   ],
+   [
+    "Postgres",
+    "t"
+   ],
+   [
+    "Worker",
+    "o"
+   ]
+  ],
+  "steps": [
+   {
+    "f": 0,
+    "t": 1,
+    "l": "POST public lead intake",
+    "n": "The view takes no authentication and no permission class. Everything it trusts has to be checked by hand below.",
+    "ev": [
+     {
+      "p": "backend/leads/views/intake_public_views.py",
+      "l": 133,
+      "s": "permission_classes = (AllowAny,)"
+     },
+     {
+      "p": "backend/leads/views/intake_public_views.py",
+      "l": 131,
+      "s": "class LeadIntakePostView"
+     }
+    ]
+   },
+   {
+    "f": 1,
+    "t": 2,
+    "l": "which org owns this intake",
+    "n": "The organisation comes from the intake id in the address, and the database context is set from it. A caller cannot name an organisation.",
+    "ev": [
+     {
+      "p": "backend/leads/views/intake_public_views.py",
+      "l": 162,
+      "s": "set_rls_context(org_id)"
+     }
+    ]
+   },
+   {
+    "f": 1,
+    "t": 0,
+    "r": 1,
+    "l": "unknown or switched off: 404",
+    "n": "An intake that does not exist or is inactive answers 404, the same as a wrong address.",
+    "ev": [
+     {
+      "p": "backend/leads/views/intake_public_views.py",
+      "l": 169,
+      "s": "status.HTTP_404_NOT_FOUND"
+     }
+    ]
+   },
+   {
+    "f": 1,
+    "t": 1,
+    "l": "does the key match",
+    "n": "The presented key is compared with the intake's keys in constant time, so response timing does not leak the key.",
+    "ev": [
+     {
+      "p": "backend/leads/views/intake_public_views.py",
+      "l": 177,
+      "s": "if not _key_matches(request, intake, preset, raw, body):"
+     },
+     {
+      "p": "backend/leads/views/intake_public_views.py",
+      "l": 448,
+      "s": "hmac.compare_digest(presented, key)"
+     }
+    ]
+   },
+   {
+    "f": 1,
+    "t": 1,
+    "l": "rate limits per intake",
+    "n": "Posts are limited per intake per minute and per day, and refused posts are throttled separately so guessing keys is slow.",
+    "ev": [
+     {
+      "p": "backend/leads/views/intake_public_views.py",
+      "l": 283,
+      "s": "IntakeMinuteThrottle()"
+     },
+     {
+      "p": "backend/leads/views/intake_public_views.py",
+      "l": 92,
+      "s": "class IntakeMinuteThrottle"
+     }
+    ]
+   },
+   {
+    "f": 1,
+    "t": 2,
+    "l": "seen before? else create",
+    "n": "A delivery with an id already recorded for this intake returns the earlier result. Otherwise receive_lead creates the lead.",
+    "ev": [
+     {
+      "p": "backend/leads/views/intake_public_views.py",
+      "l": 244,
+      "s": "_seen(intake, reading.external_id) or receive_lead("
+     },
+     {
+      "p": "backend/leads/intake.py",
+      "l": 93,
+      "s": "def receive_lead"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "sla_scan",
+  "title": "Escalating a ticket that missed its deadline",
+  "part": "Support",
+  "sub": "Every five minutes a worker looks for open tickets past their response or resolution deadline and applies the organisation's escalation policy. A worker has no request, so it sets the organisation context itself, one organisation at a time.",
+  "lanes": [
+   [
+    "Scheduler",
+    "a"
+   ],
+   [
+    "Worker",
+    "o"
+   ],
+   [
+    "Postgres",
+    "t"
+   ],
+   [
+    "People",
+    "v"
+   ]
+  ],
+  "steps": [
+   {
+    "f": 0,
+    "t": 1,
+    "l": "every five minutes",
+    "n": "Celery beat queues the scan on a fixed schedule.",
+    "ev": [
+     {
+      "p": "backend/crm/celery.py",
+      "l": 59,
+      "s": "cases.tasks.scan_for_breached_cases"
+     },
+     {
+      "p": "backend/crm/celery.py",
+      "l": 60,
+      "s": "crontab(minute=\"*/5\")"
+     }
+    ]
+   },
+   {
+    "f": 1,
+    "t": 2,
+    "l": "set org context, per org",
+    "n": "The task walks the unscoped organisation table and sets the row-level security context before any query. An earlier version queried a scoped table first, matched nothing, and never escalated.",
+    "ev": [
+     {
+      "p": "backend/cases/tasks.py",
+      "l": 244,
+      "s": "set_rls_context(org.id)"
+     },
+     {
+      "p": "backend/cases/tasks.py",
+      "l": 223,
+      "s": "def scan_for_breached_cases"
+     }
+    ]
+   },
+   {
+    "f": 1,
+    "t": 1,
+    "l": "tickets module on?",
+    "n": "An organisation with Tickets switched off is skipped, and a deadline that passed while it was off never escalates later.",
+    "ev": [
+     {
+      "p": "backend/cases/tasks.py",
+      "l": 124,
+      "s": "if not module_is_available(org, \"tickets\"):"
+     }
+    ]
+   },
+   {
+    "f": 1,
+    "t": 2,
+    "l": "open, under the cap, cooled down",
+    "n": "Candidates are active tickets not in a final status, escalated fewer than three times, and not escalated in the last hour.",
+    "ev": [
+     {
+      "p": "backend/cases/tasks.py",
+      "l": 133,
+      "s": ".exclude(status__in=TERMINAL_STATUSES)"
+     },
+     {
+      "p": "backend/cases/tasks.py",
+      "l": 134,
+      "s": "escalation_count__lt=ESCALATION_COUNT_CAP"
+     },
+     {
+      "p": "backend/cases/tasks.py",
+      "l": 53,
+      "s": "ESCALATION_COUNT_CAP = 3"
+     }
+    ]
+   },
+   {
+    "f": 1,
+    "t": 3,
+    "l": "notify or reassign",
+    "n": "For each breached deadline the policy for that priority says who is notified or who takes the ticket.",
+    "ev": [
+     {
+      "p": "backend/cases/tasks.py",
+      "l": 86,
+      "s": "def _dispatch_breach"
+     }
+    ]
+   },
+   {
+    "f": 1,
+    "t": 2,
+    "l": "record the escalation",
+    "n": "The ticket's escalation count and time are saved and one ESCALATED activity is written, which is what the cooldown reads next time.",
+    "ev": [
+     {
+      "p": "backend/cases/tasks.py",
+      "l": 206,
+      "s": "action=\"ESCALATED\""
+     }
+    ]
+   },
+   {
+    "f": 1,
+    "t": 2,
+    "l": "clear the context",
+    "n": "The context is cleared in a finally block so the last organisation's id is not left on a pooled connection.",
+    "ev": [
+     {
+      "p": "backend/cases/tasks.py",
+      "l": 250,
+      "s": "clear_rls_context()"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "eventflow",
+  "title": "Delivering a webhook",
+  "part": "Integrations",
+  "sub": "When a record changes, subscribed endpoints are told. The delivery is queued only after the change commits, signed so the receiver can check it, never sent to a private address, and retried on a fixed schedule.",
+  "lanes": [
+   [
+    "API",
+    "b"
+   ],
+   [
+    "Postgres",
+    "t"
+   ],
+   [
+    "Worker",
+    "o"
+   ],
+   [
+    "Receiver",
+    "p"
+   ]
+  ],
+  "steps": [
+   {
+    "f": 0,
+    "t": 1,
+    "l": "record the change",
+    "n": "A change to a record is noted during the request and published once the response is being finished.",
+    "ev": [
+     {
+      "p": "backend/webhooks/emit.py",
+      "l": 78,
+      "s": "def record"
+     },
+     {
+      "p": "backend/webhooks/emit.py",
+      "l": 100,
+      "s": "def flush(request)"
+     }
+    ]
+   },
+   {
+    "f": 0,
+    "t": 1,
+    "l": "one delivery row per endpoint",
+    "n": "Each subscribed endpoint of the organisation gets a delivery row with the payload.",
+    "ev": [
+     {
+      "p": "backend/webhooks/emit.py",
+      "l": 218,
+      "s": "def queue_delivery"
+     }
+    ]
+   },
+   {
+    "f": 0,
+    "t": 2,
+    "l": "queue after commit",
+    "n": "The send is queued on commit, so a change that rolls back sends nothing and the worker never races the transaction.",
+    "ev": [
+     {
+      "p": "backend/webhooks/emit.py",
+      "l": 229,
+      "s": "transaction.on_commit(lambda: _send(delivery_id, org_id))"
+     }
+    ]
+   },
+   {
+    "f": 2,
+    "t": 1,
+    "l": "claim the attempt",
+    "n": "The worker sets the organisation context, then claims the row with a conditional update. The immediate send and the sweeper cannot both send the same attempt.",
+    "ev": [
+     {
+      "p": "backend/webhooks/tasks.py",
+      "l": 166,
+      "s": "def deliver_webhook"
+     },
+     {
+      "p": "backend/webhooks/tasks.py",
+      "l": 107,
+      "s": ".update(next_attempt_at=now + CLAIM)"
+     }
+    ]
+   },
+   {
+    "f": 2,
+    "t": 2,
+    "l": "sign timestamp + body",
+    "n": "The body is signed with the endpoint's secret using HMAC-SHA256 over a timestamp and the body, so a receiver can reject forgeries and replays.",
+    "ev": [
+     {
+      "p": "backend/webhooks/tasks.py",
+      "l": 56,
+      "s": "def sign(secret, timestamp, body)"
+     },
+     {
+      "p": "backend/webhooks/tasks.py",
+      "l": 78,
+      "s": "\"X-BottleCRM-Signature\""
+     }
+    ]
+   },
+   {
+    "f": 2,
+    "t": 3,
+    "l": "POST, public addresses only",
+    "n": "The destination is resolved and refused if it is a private or internal address, so an endpoint URL cannot be used to reach the server's own network.",
+    "ev": [
+     {
+      "p": "backend/webhooks/tasks.py",
+      "l": 133,
+      "s": "ssrf.post(endpoint.url, body, headers, TIMEOUT_SECONDS)"
+     },
+     {
+      "p": "backend/webhooks/ssrf.py",
+      "l": 85,
+      "s": "def is_blocked"
+     }
+    ]
+   },
+   {
+    "f": 2,
+    "t": 1,
+    "l": "retry later, or give up",
+    "n": "Any failure schedules the next attempt after 1, 5 and 30 minutes, then 2 and 6 hours. After six attempts the delivery is marked failed.",
+    "ev": [
+     {
+      "p": "backend/webhooks/tasks.py",
+      "l": 156,
+      "s": "if attempts < MAX_ATTEMPTS:"
+     },
+     {
+      "p": "backend/webhooks/tasks.py",
+      "l": 42,
+      "s": "BACKOFF = ("
+     }
+    ]
+   },
+   {
+    "f": 2,
+    "t": 1,
+    "l": "sweeper picks up due rows",
+    "n": "A periodic task queues every pending delivery whose time has come, which also recovers attempts whose worker died.",
+    "ev": [
+     {
+      "p": "backend/webhooks/tasks.py",
+      "l": 175,
+      "s": "def dispatch_due_deliveries"
+     }
+    ]
+   }
+  ]
+ }
+]

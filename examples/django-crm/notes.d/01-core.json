@@ -1,0 +1,170 @@
+{
+ "backend/common/middleware/get_company.py#GetProfileAndOrg": {
+  "s": "Resolves who is calling and which organisation they act in, from a personal access token, a JWT or an organisation API key, and sets request.profile and request.org.",
+  "bc": "Every later check and filter depends on an organisation the server derived and verified, not one the client named."
+ },
+ "backend/common/middleware/rls_context.py#RequireOrgContext": {
+  "s": "Refuses a request with no organisation on any non-exempt path, sets the Postgres organisation variable for the request and clears it afterwards.",
+  "bc": "Row-level security only isolates tenants if the database is told the organisation on every request and forgets it after."
+ },
+ "backend/common/permissions.py#is_org_admin": {
+  "s": "Says whether a profile administers its organisation: role ADMIN, or the profile of a Django superuser.",
+  "bc": "One definition of admin, so a setting cannot be editable at one endpoint and refused at the next."
+ },
+ "backend/common/permissions.py#may_configure": {
+  "s": "Says whether a profile may change the organisation's configuration: an admin who is a person, not an app.",
+  "bc": "A leaked app key must not be able to reconfigure the organisation."
+ },
+ "backend/common/permissions.py#HasOrgContext": {
+  "s": "Permission class requiring an organisation context with an active profile.",
+  "bc": "Turns a token with no valid organisation into a clean 403 at the view."
+ },
+ "backend/common/permissions.py#IsOrgAdmin": {
+  "s": "Permission class for views only an organisation admin may call.",
+  "bc": "Settings and people management are for admins."
+ },
+ "backend/common/permissions.py#IsSuperAdmin": {
+  "s": "Permission class gating platform-level access on the explicit superuser flag.",
+  "bc": "Inferring super-admin from an email domain would hand platform-wide access to anyone who can get an address there."
+ },
+ "backend/common/lookups.py#get_scoped_or_404": {
+  "s": "Fetches one record by id inside an organisation, answering 404 for missing, cross-tenant and malformed ids.",
+  "bc": "A 403 would confirm the id exists in another tenant, and an uncaught error would be a 500."
+ },
+ "backend/common/lookups.py#get_on_visible_record_or_404": {
+  "s": "Fetches a comment or attachment only if it hangs off a record the caller may open.",
+  "bc": "A comment on a hidden record must be as invisible as the record."
+ },
+ "backend/common/tasks.py#set_rls_context": {
+  "s": "Sets the database organisation context for a background task.",
+  "bc": "Workers run no middleware; without this every org-scoped query finds nothing."
+ },
+ "backend/common/tasks.py#clear_rls_context": {
+  "s": "Clears the organisation context set for a task.",
+  "bc": "A pooled connection must not carry one tenant's context into the next job."
+ },
+ "backend/common/rls/__init__.py#get_enable_policy_sql": {
+  "s": "Builds the SQL that enables and forces row-level security on one table with isolation and insert-check policies.",
+  "bc": "The database enforces tenant isolation even if a view forgets a filter."
+ },
+ "backend/common/views/auth_views.py#OrgSwitchView": {
+  "s": "Issues new tokens for another organisation after checking the caller has an active profile there, and retires the old refresh token.",
+  "bc": "A person in several organisations acts in one at a time, and only where they are a member."
+ },
+ "backend/common/views/auth_views.py#OrgAwareTokenRefreshView": {
+  "s": "Refreshes tokens, re-checking the membership and blacklisting the presented refresh token.",
+  "bc": "Losing a membership must end access at the next refresh, and a stolen refresh token must stop working."
+ },
+ "backend/common/views/auth_views.py#MagicLinkVerifyView": {
+  "s": "Completes sign-in from an emailed link and issues tokens.",
+  "bc": "Sign-in without passwords."
+ },
+ "backend/common/views/auth_views.py#GoogleOAuthCallbackView": {
+  "s": "Completes Google sign-in and issues tokens with no organisation yet.",
+  "bc": "Lets people use an account they already have, while organisation choice stays a separate, checked step."
+ },
+ "backend/common/views/auth_views.py#LogoutView": {
+  "s": "Signs out by blacklisting the presented refresh token.",
+  "bc": "Signing out must end the session on the server, not only in the browser."
+ },
+ "backend/leads/access.py#visible_leads_qs": {
+  "s": "Returns the leads a profile may open: all in the organisation for an admin, otherwise those they created or are assigned.",
+  "bc": "The list, the board, the counts and the detail page must all agree on who sees a lead."
+ },
+ "backend/leads/access.py#has_lead_access": {
+  "s": "Answers whether a profile may open one lead, by the same rule as the queryset.",
+  "bc": "A lead the list withholds must not be readable by id."
+ },
+ "backend/leads/access.py#may_delete_lead": {
+  "s": "Says whether a profile may delete a lead: an admin or its creator.",
+  "bc": "An assignee was handed the work, not the right to erase it."
+ },
+ "backend/leads/services.py#convert_lead_to_account": {
+  "s": "Turns a lead into an account, a contact and optionally a deal, moves its history, and marks it converted.",
+  "bc": "A prospect becoming a customer must keep its history and must not create duplicates."
+ },
+ "backend/leads/services.py#conversion_refusal": {
+  "s": "Explains why the caller may not convert a lead, or returns nothing if they may.",
+  "bc": "Conversion joins an existing account by name; joining one the caller cannot open would hand it to them."
+ },
+ "backend/leads/intake.py#receive_lead": {
+  "s": "Creates or updates a lead from an incoming delivery and reports the result.",
+  "bc": "Leads from ad platforms and forms must land as real leads with an owner."
+ },
+ "backend/leads/views/lead_views.py#LeadListView": {
+  "s": "Lists the leads the caller may open and creates new ones.",
+  "bc": "The working list of prospects for a sales rep."
+ },
+ "backend/leads/views/lead_views.py#LeadDetailView": {
+  "s": "Reads, edits, converts and deletes one lead, and carries its comments and attachments.",
+  "bc": "Everything a rep does to one prospect."
+ },
+ "backend/leads/views/intake_public_views.py#LeadIntakePostView": {
+  "s": "Accepts a lead posted by an outside system to a public address, after checking the intake, its key and its limits.",
+  "bc": "Captures leads from ad platforms and forms without a signed-in user."
+ },
+ "backend/cases/access.py#has_case_write_access": {
+  "s": "Says whether a profile may change a ticket: an admin, its creator or an assignee.",
+  "bc": "Only the people working a ticket may change it."
+ },
+ "backend/cases/access.py#has_case_read_access": {
+  "s": "Says whether a profile may read a ticket: anyone who may write it, or a watcher.",
+  "bc": "Watchers follow a ticket without being able to change it."
+ },
+ "backend/cases/access.py#assert_case_delete_access": {
+  "s": "Raises 403 unless the profile is an admin or the ticket's creator.",
+  "bc": "An assignee may work a ticket but not destroy it."
+ },
+ "backend/cases/access.py#visible_cases_qs": {
+  "s": "Returns the tickets a profile may open.",
+  "bc": "The list and the detail page must agree on who sees a ticket."
+ },
+ "backend/cases/access.py#get_case_or_404": {
+  "s": "Fetches a ticket the caller may open, or answers 404.",
+  "bc": "A hidden ticket is the same as a missing one."
+ },
+ "backend/cases/tasks.py#scan_for_breached_cases": {
+  "s": "Every five minutes, escalates open tickets past an SLA deadline according to each organisation's policy.",
+  "bc": "Missed support promises must reach someone without anyone watching a queue."
+ },
+ "backend/cases/tasks.py#send_csat_survey": {
+  "s": "Sends a satisfaction survey for a ticket that was just closed.",
+  "bc": "The business measures how well support went."
+ },
+ "backend/webhooks/tasks.py#sign": {
+  "s": "Returns the HMAC-SHA256 signature of a timestamp and body under an endpoint's secret.",
+  "bc": "Receivers must be able to prove a call came from BottleCRM."
+ },
+ "backend/webhooks/tasks.py#attempt_delivery": {
+  "s": "Claims one pending delivery, sends it, and records success or schedules the next attempt.",
+  "bc": "Customers' systems must hear about changes even when they are briefly down."
+ },
+ "backend/webhooks/tasks.py#deliver_webhook": {
+  "s": "Sets the organisation context and makes one delivery attempt.",
+  "bc": "The immediate send after a change commits."
+ },
+ "backend/webhooks/tasks.py#dispatch_due_deliveries": {
+  "s": "Queues every pending delivery whose next attempt is due.",
+  "bc": "Retries, and recovery of attempts whose worker died."
+ },
+ "backend/webhooks/ssrf.py#is_blocked": {
+  "s": "Says whether an IP address is private, loopback or otherwise internal.",
+  "bc": "A customer-supplied URL must not reach the host's own network."
+ },
+ "backend/webhooks/ssrf.py#validate_url": {
+  "s": "Refuses a URL that is not a public HTTPS destination.",
+  "bc": "Endpoints are checked when saved as well as when sent."
+ },
+ "backend/webhooks/emit.py#queue_delivery": {
+  "s": "Creates a delivery row for an endpoint and queues its send on commit.",
+  "bc": "A webhook must describe a change that really happened."
+ },
+ "frontend/src/lib/api-helpers.ts#apiRequest": {
+  "s": "Calls the API from the web server with the access token from the cookies.",
+  "bc": "Every page's data goes through one place that attaches the session."
+ },
+ "frontend/src/lib/server/v2/leads.ts#listLeads": {
+  "s": "Fetches the lead list from the API for a page load.",
+  "bc": "The leads page shows what the API allows this person to see."
+ }
+}

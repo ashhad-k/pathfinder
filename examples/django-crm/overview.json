@@ -1,0 +1,1177 @@
+{
+ "what": "BottleCRM is an open-source, multi-tenant CRM: leads, accounts, contacts, deals, support tickets, tasks and invoices for many organisations in one database. This page covers the **Django REST API** in `backend/` and the **SvelteKit web app** in `frontend/`. The Flutter mobile app talks to the same API and is not scanned here.",
+ "sources": [
+  "CLAUDE.md",
+  "README.md",
+  "docs/architecture/overview.md",
+  "docs/architecture/multi-tenancy-and-rls.md",
+  "docs/architecture/authentication.md",
+  "docs/architecture/permissions-and-roles.md",
+  "docs/architecture/background-jobs.md",
+  "docs/reference/glossary.md"
+ ],
+ "diagrams": [
+  {
+   "id": "context",
+   "tab": "System context",
+   "kick": "System context",
+   "title": "Who calls the API",
+   "sub": "The web app, the mobile app and any integration call the same JSON API. There is no web-only or mobile-only endpoint.",
+   "body": [
+    [
+     "ul",
+     [
+      "**The API is the only trust boundary.** A rule enforced only in the web app protects nothing, because a script reaches the API directly.",
+      "**Slow work goes to Celery workers** through Redis: emails, webhooks, scheduled scans.",
+      "**Outside systems** post leads and form submissions to public addresses and receive signed webhooks. Public endpoints and workers use the same database."
+     ]
+    ],
+    [
+     "why",
+     "Because every client shares one API, an authorisation rule written once in a view protects all three clients at once."
+    ]
+   ],
+   "cap": "Solid boxes are code on this page. Dashed boxes are outside it. Click a box to open that part of the code.",
+   "n": [
+    {
+     "id": "u",
+     "c": 0.5,
+     "r": 0,
+     "t": "Sales and support staff",
+     "hue": "v",
+     "kind": "actor"
+    },
+    {
+     "id": "cust",
+     "c": 2,
+     "r": 0,
+     "t": "Customers",
+     "hue": "v",
+     "s": "portal, help centre",
+     "kind": "actor"
+    },
+    {
+     "id": "ext",
+     "c": 4,
+     "r": 0,
+     "t": "Ad platforms, forms",
+     "hue": "p",
+     "s": "post leads",
+     "kind": "ext"
+    },
+    {
+     "id": "web",
+     "c": 1,
+     "r": 1.2,
+     "t": "Web app",
+     "hue": "p",
+     "s": "SvelteKit, port 5181",
+     "go": "#map/frontend/src"
+    },
+    {
+     "id": "mob",
+     "c": 0,
+     "r": 1.2,
+     "t": "Mobile app",
+     "hue": "s",
+     "s": "Flutter, not scanned",
+     "kind": "ext"
+    },
+    {
+     "id": "api",
+     "c": 0,
+     "r": 2.4,
+     "t": "Django REST API",
+     "hue": "b",
+     "s": "/api, port 8000",
+     "w": 3,
+     "go": "#map/backend"
+    },
+    {
+     "id": "pub",
+     "c": 4,
+     "r": 2.4,
+     "t": "Public endpoints",
+     "hue": "b",
+     "s": "intake, forms, portal",
+     "go": "#flow-lead_intake"
+    },
+    {
+     "id": "pg",
+     "c": 0,
+     "r": 3.7,
+     "t": "PostgreSQL",
+     "hue": "t",
+     "s": "row-level security",
+     "kind": "cyl",
+     "go": "#reqs/tenant_isolation"
+    },
+    {
+     "id": "rd",
+     "c": 2,
+     "r": 3.7,
+     "t": "Redis",
+     "hue": "a",
+     "s": "task queue",
+     "kind": "cyl"
+    },
+    {
+     "id": "wk",
+     "c": 3,
+     "r": 3.7,
+     "t": "Celery workers",
+     "hue": "o",
+     "s": "and beat schedule",
+     "go": "#flow-sla_scan"
+    },
+    {
+     "id": "hook",
+     "c": 4,
+     "r": 3.7,
+     "t": "Customer systems",
+     "hue": "p",
+     "s": "receive webhooks",
+     "kind": "ext"
+    }
+   ],
+   "e": [
+    [
+     "u",
+     "web",
+     "",
+     "v",
+     {
+      "sides": "bt"
+     }
+    ],
+    [
+     "u",
+     "mob",
+     "",
+     "v",
+     {
+      "sides": "bt"
+     }
+    ],
+    [
+     "cust",
+     "web",
+     "",
+     "v",
+     {
+      "sides": "bt"
+     }
+    ],
+    [
+     "web",
+     "api",
+     "Bearer token",
+     "p",
+     {
+      "sides": "bt"
+     }
+    ],
+    [
+     "mob",
+     "api",
+     "",
+     "s",
+     {
+      "sides": "bt"
+     }
+    ],
+    [
+     "ext",
+     "pub",
+     "key",
+     "p",
+     {
+      "sides": "bt"
+     }
+    ],
+    [
+     "api",
+     "pg",
+     "scoped by org",
+     "t",
+     {
+      "sides": "bt"
+     }
+    ],
+    [
+     "api",
+     "rd",
+     "queue",
+     "a",
+     {
+      "sides": "bt"
+     }
+    ],
+    [
+     "rd",
+     "wk",
+     "",
+     "a",
+     {
+      "sides": "rl"
+     }
+    ],
+    [
+     "wk",
+     "hook",
+     "signed",
+     "o",
+     {
+      "sides": "rl"
+     }
+    ],
+    [
+     "pub",
+     "wk",
+     "",
+     "b",
+     {
+      "sides": "bt",
+      "dash": 1,
+      "still": 1
+     }
+    ]
+   ]
+  },
+  {
+   "id": "tenancy",
+   "tab": "How tenants stay apart",
+   "kick": "Tenancy",
+   "title": "How a request is tied to one organisation",
+   "sub": "Every organisation shares one database. Middleware resolves the organisation before any view runs, then the view and a database policy each filter rows by it.",
+   "body": [
+    [
+     "ul",
+     [
+      "The organisation comes from the **signed token**, then the membership is re-checked.",
+      "Middleware sets the Postgres variable `app.current_org` for this request only.",
+      "Views filter by organisation **in code**.",
+      "**Row-level security** filters again in the database, even for the table owner."
+     ]
+    ],
+    [
+     "why",
+     "A view can forget a filter, and the SQLite test run cannot see the database policy. With both checks in place, a mistake in one does not expose another customer's data."
+    ]
+   ],
+   "cap": "Follow it in the walk-through \"What happens on one API request\".",
+   "n": [
+    {
+     "id": "t",
+     "c": 0,
+     "r": 0,
+     "t": "Token",
+     "hue": "v",
+     "s": "org_id is a signed claim",
+     "kind": "pill",
+     "go": "#flow-signin"
+    },
+    {
+     "id": "m1",
+     "c": 1,
+     "r": 0,
+     "t": "GetProfileAndOrg",
+     "hue": "b",
+     "s": "who, and which org",
+     "go": "backend/common/middleware/get_company.py"
+    },
+    {
+     "id": "pf",
+     "c": 1,
+     "r": 1.2,
+     "t": "Active profile?",
+     "hue": "t",
+     "s": "checked on every request",
+     "kind": "cyl"
+    },
+    {
+     "id": "m2",
+     "c": 2,
+     "r": 0,
+     "t": "RequireOrgContext",
+     "hue": "b",
+     "s": "403 without an org",
+     "go": "backend/common/middleware/rls_context.py"
+    },
+    {
+     "id": "sv",
+     "c": 2,
+     "r": 1.2,
+     "t": "app.current_org",
+     "hue": "t",
+     "s": "set, then cleared",
+     "kind": "pill"
+    },
+    {
+     "id": "pc",
+     "c": 3,
+     "r": 0,
+     "t": "Permission classes",
+     "hue": "o",
+     "s": "signed in + org context",
+     "go": "backend/common/permissions.py"
+    },
+    {
+     "id": "v",
+     "c": 4,
+     "r": 0,
+     "t": "View",
+     "hue": "o",
+     "s": "filters by org in code",
+     "go": "backend/leads/access.py"
+    },
+    {
+     "id": "rls",
+     "c": 4,
+     "r": 1.2,
+     "t": "Row-level security",
+     "hue": "t",
+     "s": "filters by org again",
+     "kind": "cyl",
+     "go": "backend/common/rls/__init__.py"
+    }
+   ],
+   "e": [
+    [
+     "t",
+     "m1",
+     "",
+     "v"
+    ],
+    [
+     "m1",
+     "pf",
+     "",
+     "t"
+    ],
+    [
+     "m1",
+     "m2",
+     "",
+     "b"
+    ],
+    [
+     "m2",
+     "sv",
+     "",
+     "t"
+    ],
+    [
+     "m2",
+     "pc",
+     "",
+     "b"
+    ],
+    [
+     "pc",
+     "v",
+     "",
+     "o"
+    ],
+    [
+     "v",
+     "rls",
+     "query",
+     "t"
+    ],
+    [
+     "sv",
+     "rls",
+     "",
+     "t",
+     {
+      "dash": 1
+     }
+    ]
+   ]
+  },
+  {
+   "id": "backend",
+   "tab": "Inside the API",
+   "kick": "Backend",
+   "title": "Django apps in the backend",
+   "sub": "`common` owns tenancy, sign-in and permissions. Each product module is its own Django app with models, an access file, views and tasks.",
+   "body": [
+    [
+     "ul",
+     [
+      "**common** has users, organisations, profiles, middleware, RLS and every sign-in path.",
+      "**Sales**: leads, accounts, contacts, deals (the `opportunity` app).",
+      "**Support**: tickets (the `cases` app), business hours, macros.",
+      "**Money**: invoices, orders, projects.",
+      "**Reach**: web forms, webhooks, automation, interactions."
+     ]
+    ],
+    [
+     "why",
+     "Every module's models build on `common`, never the other way round. Only `common`'s cross-cutting views, such as the dashboard and search, import module models."
+    ]
+   ],
+   "cap": "Names are folders under backend/. Click to open one on the code map.",
+   "n": [
+    {
+     "id": "g0",
+     "c": 0,
+     "r": 0,
+     "t": "Shared",
+     "hue": "b",
+     "kind": "group",
+     "w": 4
+    },
+    {
+     "id": "com",
+     "c": 0,
+     "r": 0,
+     "t": "common",
+     "hue": "b",
+     "s": "tenancy, sign-in, permissions",
+     "w": 2,
+     "go": "#map/backend/common"
+    },
+    {
+     "id": "crm",
+     "c": 2,
+     "r": 0,
+     "t": "crm",
+     "hue": "b",
+     "s": "settings, URLs, Celery",
+     "go": "#map/backend/crm"
+    },
+    {
+     "id": "acc",
+     "c": 3,
+     "r": 0,
+     "t": "access rules",
+     "hue": "b",
+     "s": "one file per module",
+     "go": "#reqs/roles"
+    },
+    {
+     "id": "g1",
+     "c": 0,
+     "r": 1.4,
+     "t": "Sales",
+     "hue": "v",
+     "kind": "group",
+     "w": 2
+    },
+    {
+     "id": "lead",
+     "c": 0,
+     "r": 1.4,
+     "t": "leads",
+     "hue": "v",
+     "s": "intake, pipelines, conversion",
+     "go": "#map/backend/leads"
+    },
+    {
+     "id": "opp",
+     "c": 1,
+     "r": 1.4,
+     "t": "accounts, contacts, opportunity",
+     "hue": "v",
+     "s": "customers and deals",
+     "go": "#map/backend/opportunity"
+    },
+    {
+     "id": "g2",
+     "c": 2.3,
+     "r": 1.4,
+     "t": "Support",
+     "hue": "o",
+     "kind": "group"
+    },
+    {
+     "id": "case",
+     "c": 2.3,
+     "r": 1.4,
+     "t": "cases",
+     "hue": "o",
+     "s": "tickets, SLAs, portal",
+     "go": "#map/backend/cases"
+    },
+    {
+     "id": "g3",
+     "c": 3.6,
+     "r": 1.4,
+     "t": "Money",
+     "hue": "g",
+     "kind": "group"
+    },
+    {
+     "id": "inv",
+     "c": 3.6,
+     "r": 1.4,
+     "t": "invoices, orders, projects",
+     "hue": "g",
+     "s": "billing",
+     "go": "#map/backend/invoices"
+    },
+    {
+     "id": "g4",
+     "c": 0,
+     "r": 2.8,
+     "t": "Reach",
+     "hue": "p",
+     "kind": "group",
+     "w": 3
+    },
+    {
+     "id": "wf",
+     "c": 0,
+     "r": 2.8,
+     "t": "webforms",
+     "hue": "p",
+     "s": "public forms",
+     "go": "#map/backend/webforms"
+    },
+    {
+     "id": "wh",
+     "c": 1,
+     "r": 2.8,
+     "t": "webhooks",
+     "hue": "p",
+     "s": "signed deliveries",
+     "go": "#flow-eventflow"
+    },
+    {
+     "id": "au",
+     "c": 2,
+     "r": 2.8,
+     "t": "automation, interactions",
+     "hue": "p",
+     "s": "rules and logged contact",
+     "go": "#map/backend/automation"
+    }
+   ],
+   "e": [
+    [
+     "lead",
+     "opp",
+     "converts to",
+     "v",
+     {
+      "sides": "rl"
+     }
+    ]
+   ]
+  },
+  {
+   "id": "access",
+   "tab": "Who may do what",
+   "kick": "Roles and access",
+   "title": "What each role may do",
+   "sub": "Being signed in to an organisation is only the first gate. Each module then decides, per record, who may read, write and delete.",
+   "body": [
+    [
+     "ul",
+     [
+      "**Admin**: role ADMIN, or a superuser's profile. Sees every record in the organisation.",
+      "**Member**: sees leads and tickets they created or are assigned.",
+      "**Assignee**: may edit, may not delete.",
+      "**Watcher** of a ticket: may read, may not change.",
+      "**App**: an admin for records, never for configuration."
+     ]
+    ],
+    [
+     "why",
+     "Who may see a record used to be answered separately in several views and had drifted apart: a watcher saw a ticket in the list and got 403 opening it. Each module now has one access file that every view starts from."
+    ]
+   ],
+   "cap": "The Requirements view has each rule with its line of code, including one where the documentation is behind the code.",
+   "n": [
+    {
+     "id": "ad",
+     "c": 0,
+     "r": 0,
+     "t": "Admin",
+     "hue": "o",
+     "s": "role ADMIN or superuser",
+     "kind": "actor",
+     "go": "backend/common/permissions.py"
+    },
+    {
+     "id": "me",
+     "c": 1.5,
+     "r": 0,
+     "t": "Member",
+     "hue": "v",
+     "s": "creator or assignee",
+     "kind": "actor"
+    },
+    {
+     "id": "wa",
+     "c": 3,
+     "r": 0,
+     "t": "Watcher",
+     "hue": "s",
+     "s": "of a ticket",
+     "kind": "actor"
+    },
+    {
+     "id": "cfg",
+     "c": 0,
+     "r": 1.3,
+     "t": "Configure the org",
+     "hue": "o",
+     "s": "settings, pipelines, people",
+     "go": "#reqs/roles"
+    },
+    {
+     "id": "rw",
+     "c": 1.5,
+     "r": 1.3,
+     "t": "Read and edit own records",
+     "hue": "v",
+     "s": "delete: creator or admin only",
+     "go": "backend/leads/access.py"
+    },
+    {
+     "id": "ro",
+     "c": 3,
+     "r": 1.3,
+     "t": "Read the ticket",
+     "hue": "s",
+     "s": "no changes",
+     "go": "backend/cases/access.py"
+    },
+    {
+     "id": "ap",
+     "c": 0.75,
+     "r": 2.6,
+     "t": "App",
+     "hue": "p",
+     "s": "machine member",
+     "kind": "actor"
+    }
+   ],
+   "e": [
+    [
+     "ad",
+     "cfg",
+     "",
+     "o",
+     {
+      "sides": "bt"
+     }
+    ],
+    [
+     "ad",
+     "rw",
+     "all records",
+     "o",
+     {
+      "sides": "rt"
+     }
+    ],
+    [
+     "me",
+     "rw",
+     "",
+     "v",
+     {
+      "sides": "bt"
+     }
+    ],
+    [
+     "wa",
+     "ro",
+     "",
+     "s",
+     {
+      "sides": "bt"
+     }
+    ],
+    [
+     "ap",
+     "rw",
+     "records only",
+     "p",
+     {
+      "sides": "rb"
+     }
+    ],
+    [
+     "ap",
+     "cfg",
+     "refused",
+     "p",
+     {
+      "dash": 1,
+      "sides": "lb",
+      "still": 1
+     }
+    ]
+   ]
+  },
+  {
+   "id": "jobs",
+   "tab": "Background work",
+   "kick": "Background jobs",
+   "title": "Scheduled and queued work",
+   "sub": "Celery workers send email and webhooks and run scheduled scans. A worker has no middleware, so each task sets the organisation context itself.",
+   "body": [
+    [
+     "ul",
+     [
+      "**Every minute**: lead reminders, due webhook retries.",
+      "**Every 5 minutes**: SLA breach scan.",
+      "**Every 30 minutes**: stop forgotten timers.",
+      "**Daily**: recurring invoices, overdue invoices, payment reminders, expired estimates, stale deals, clean-ups."
+     ]
+    ],
+    [
+     "why",
+     "Row-level security hides every row when no organisation is set. A task that forgets `set_rls_context` does not fail; it silently finds nothing, which is how the escalation scan once never escalated."
+    ]
+   ],
+   "cap": "Schedules are in backend/crm/celery.py.",
+   "n": [
+    {
+     "id": "beat",
+     "c": 0,
+     "r": 0,
+     "t": "Celery beat",
+     "hue": "a",
+     "s": "the schedule",
+     "go": "backend/crm/celery.py"
+    },
+    {
+     "id": "api",
+     "c": 0,
+     "r": 1.3,
+     "t": "API request",
+     "hue": "b",
+     "s": "queues after commit"
+    },
+    {
+     "id": "q",
+     "c": 1.3,
+     "r": 0.65,
+     "t": "Redis",
+     "hue": "a",
+     "s": "queue",
+     "kind": "cyl"
+    },
+    {
+     "id": "w",
+     "c": 2.6,
+     "r": 0.65,
+     "t": "Worker",
+     "hue": "o",
+     "s": "set_rls_context first",
+     "go": "backend/common/tasks.py"
+    },
+    {
+     "id": "sla",
+     "c": 4,
+     "r": 0,
+     "t": "SLA scan",
+     "hue": "o",
+     "s": "every 5 minutes",
+     "go": "#flow-sla_scan"
+    },
+    {
+     "id": "wh",
+     "c": 4,
+     "r": 1.3,
+     "t": "Webhook delivery",
+     "hue": "p",
+     "s": "signed, retried",
+     "go": "#flow-eventflow"
+    },
+    {
+     "id": "inv",
+     "c": 4,
+     "r": 2.6,
+     "t": "Invoices and reminders",
+     "hue": "g",
+     "s": "daily",
+     "go": "backend/invoices/tasks.py"
+    },
+    {
+     "id": "pg",
+     "c": 1.3,
+     "r": 2.4,
+     "t": "PostgreSQL",
+     "hue": "t",
+     "s": "one org at a time",
+     "kind": "cyl"
+    }
+   ],
+   "e": [
+    [
+     "beat",
+     "q",
+     "",
+     "a"
+    ],
+    [
+     "api",
+     "q",
+     "",
+     "b"
+    ],
+    [
+     "q",
+     "w",
+     "",
+     "a"
+    ],
+    [
+     "w",
+     "sla",
+     "",
+     "o"
+    ],
+    [
+     "w",
+     "wh",
+     "",
+     "p"
+    ],
+    [
+     "w",
+     "inv",
+     "",
+     "g",
+     {
+      "sides": "bl"
+     }
+    ],
+    [
+     "w",
+     "pg",
+     "",
+     "t",
+     {
+      "sides": "br"
+     }
+    ]
+   ]
+  },
+  {
+   "id": "stack",
+   "tab": "Technology",
+   "kick": "Technology",
+   "title": "Technology by layer",
+   "sub": "What each layer is built with. A bar shows how many scanned files import that package; a chip is named from dependency or compose files.",
+   "cap": "Counts come from import statements. Versions are from backend/pyproject.toml and frontend/package.json; services from docker-compose.yml.",
+   "layers": [
+    {
+     "t": "Web app",
+     "s": "SvelteKit, server-rendered",
+     "hue": "p",
+     "items": [
+      {
+       "t": "@sveltejs/kit",
+       "v": 184,
+       "s": "184 files",
+       "go": "#packages/@sveltejs/kit"
+      },
+      {
+       "t": "@lucide/svelte",
+       "v": 137,
+       "s": "137 files · icons",
+       "go": "#packages/@lucide/svelte"
+      },
+      {
+       "t": "svelte",
+       "v": 63,
+       "s": "63 files · Svelte 5",
+       "go": "#packages/svelte"
+      },
+      {
+       "t": "bits-ui",
+       "v": 10,
+       "s": "10 files",
+       "go": "#packages/bits-ui"
+      },
+      {
+       "t": "Tailwind 4",
+       "s": "styling"
+      },
+      {
+       "t": "TypeScript 6",
+       "s": "throughout"
+      },
+      {
+       "t": "Vite 8",
+       "s": "build"
+      }
+     ]
+    },
+    {
+     "t": "Mobile app",
+     "s": "not scanned",
+     "hue": "s",
+     "items": [
+      {
+       "t": "Flutter",
+       "s": "same API as the web app"
+      }
+     ]
+    },
+    {
+     "t": "API",
+     "s": "Django 6.1 + DRF",
+     "hue": "b",
+     "items": [
+      {
+       "t": "django",
+       "v": 247,
+       "s": "247 files",
+       "go": "#packages/django"
+      },
+      {
+       "t": "rest_framework",
+       "v": 125,
+       "s": "125 files",
+       "go": "#packages/rest_framework"
+      },
+      {
+       "t": "drf_spectacular",
+       "v": 107,
+       "s": "107 files · OpenAPI",
+       "go": "#packages/drf_spectacular"
+      },
+      {
+       "t": "rest_framework_simplejwt",
+       "v": 6,
+       "s": "6 files · tokens",
+       "go": "#packages/rest_framework_simplejwt"
+      },
+      {
+       "t": "gunicorn, uvicorn",
+       "s": "servers"
+      },
+      {
+       "t": "uv",
+       "s": "packaging"
+      }
+     ]
+    },
+    {
+     "t": "Workers",
+     "s": "background jobs",
+     "hue": "o",
+     "items": [
+      {
+       "t": "celery",
+       "v": 15,
+       "s": "15 files",
+       "go": "#packages/celery"
+      },
+      {
+       "t": "Celery beat",
+       "s": "15 schedules"
+      },
+      {
+       "t": "WeasyPrint",
+       "s": "invoice PDFs"
+      }
+     ]
+    },
+    {
+     "t": "Data",
+     "s": "one database for every tenant",
+     "hue": "t",
+     "items": [
+      {
+       "t": "PostgreSQL 16",
+       "s": "row-level security"
+      },
+      {
+       "t": "Redis 7",
+       "s": "task queue"
+      },
+      {
+       "t": "psycopg",
+       "s": "driver, pooled"
+      },
+      {
+       "t": "django-storages",
+       "s": "file storage"
+      }
+     ]
+    },
+    {
+     "t": "Testing",
+     "s": "gates in CI",
+     "hue": "g",
+     "items": [
+      {
+       "t": "pytest",
+       "s": "SQLite, and Postgres for RLS"
+      },
+      {
+       "t": "Vitest",
+       "s": "web unit tests"
+      },
+      {
+       "t": "ruff, eslint, svelte-check",
+       "s": "lint and types"
+      }
+     ]
+    },
+    {
+     "t": "Running it",
+     "s": "self-hosted",
+     "hue": "a",
+     "items": [
+      {
+       "t": "Docker Compose",
+       "s": "full stack from the repo root"
+      },
+      {
+       "t": "Sentry",
+       "s": "error reporting"
+      },
+      {
+       "t": "Amazon SES",
+       "s": "email, via django-ses"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "run": [
+  {
+   "t": "Everything, with Docker",
+   "note": "from the repository root",
+   "steps": [
+    "docker compose up --build"
+   ]
+  },
+  {
+   "t": "API",
+   "note": "port 8000; managed with uv",
+   "steps": [
+    "cd backend",
+    "uv sync",
+    "uv run python manage.py migrate",
+    "uv run python manage.py runserver",
+    "uv run celery -A crm worker --loglevel=INFO"
+   ]
+  },
+  {
+   "t": "API tests",
+   "note": "one file is preferred; tenant isolation needs the Postgres run",
+   "steps": [
+    "uv run pytest leads/tests/test_leads_kanban.py --no-cov",
+    "uv run pytest --no-cov -x",
+    "uv run ruff check . && uv run ruff format ."
+   ]
+  },
+  {
+   "t": "Web app",
+   "note": "port 5181",
+   "steps": [
+    "cd frontend",
+    "pnpm install",
+    "pnpm run dev",
+    "pnpm test",
+    "pnpm run check"
+   ]
+  }
+ ],
+ "first": {
+  "flows": [
+   "request_path",
+   "signin",
+   "convert_lead"
+  ],
+  "files": [
+   {
+    "p": "backend/common/middleware/get_company.py",
+    "why": "how a request gets its user and organisation"
+   },
+   {
+    "p": "backend/common/middleware/rls_context.py",
+    "why": "where the database is told the organisation"
+   },
+   {
+    "p": "backend/common/permissions.py",
+    "why": "what admin means, and the permission classes"
+   },
+   {
+    "p": "backend/leads/access.py",
+    "why": "the pattern every module's access file follows"
+   },
+   {
+    "p": "backend/common/lookups.py",
+    "why": "the one way to fetch a record by id"
+   },
+   {
+    "p": "frontend/src/hooks.server.ts",
+    "why": "how the web app carries and refreshes the session"
+   }
+  ]
+ },
+ "terms": [
+  [
+   "Organisation",
+   "The tenant. Every org-scoped record belongs to one."
+  ],
+  [
+   "Profile",
+   "A user's membership of one organisation, with its role. request.profile is what every check reads."
+  ],
+  [
+   "RLS context",
+   "The Postgres variable app.current_org. With none set, a query sees zero rows."
+  ],
+  [
+   "Deal",
+   "An Opportunity in the code: an entry in the sales pipeline."
+  ],
+  [
+   "Ticket",
+   "A Case in the code: a support request with SLA deadlines."
+  ],
+  [
+   "Lead intake",
+   "A public address with its own key where an outside system posts leads."
+  ],
+  [
+   "Industry app",
+   "A vertical pack installed on an organisation that shapes it for one trade."
+  ],
+  [
+   "Personal access token",
+   "A long-lived token a member creates for scripts."
+  ]
+ ],
+ "conventions": [
+  "The backend is the only trust boundary: every rule lives in a DRF serializer or view, not only in the web or mobile app.",
+  "Every view gets `permission_classes = (IsAuthenticated, HasOrgContext)` plus its own record or role check.",
+  "Scope every query by organisation and pass `org=` on create; row-level security is the safety net, not the contract.",
+  "Fetch one record with `get_scoped_or_404`; decide admin with `is_org_admin`. Never compare `role` yourself.",
+  "Web and mobile ship together: a user-facing change reaches both in the same pass.",
+  "A change to a check needs a test that it can return both true and false.",
+  "Bump the version in `backend/pyproject.toml` with the change."
+ ],
+ "envs": [
+  [
+   "API (local)",
+   "localhost:8000/api",
+   "Django dev server."
+  ],
+  [
+   "Web app (local)",
+   "localhost:5181",
+   "SvelteKit dev server."
+  ],
+  [
+   "API schema",
+   "/schema/",
+   "OpenAPI document served by the API."
+  ]
+ ]
+}

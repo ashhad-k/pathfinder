@@ -1,0 +1,30 @@
+{
+ "examples/tutorial/flaskr/auth.py#login": {
+  "s": "Checks a username and password and, on success, stores the user id in a fresh session.",
+  "bc": "Only a signed-in author may write, so the app needs one place that proves who the visitor is."
+ },
+ "examples/tutorial/flaskr/auth.py#login_required": {
+  "s": "Wraps a view so an anonymous visitor is redirected to the login page.",
+  "bc": "Creating, editing and deleting posts must not be open to visitors who have not signed in."
+ },
+ "examples/tutorial/flaskr/auth.py#load_logged_in_user": {
+  "s": "Before every request, loads the signed-in user's row into g.user, or sets it to None.",
+  "bc": "Views and templates need the current user without each one reading the session and the database."
+ },
+ "examples/tutorial/flaskr/auth.py#register": {
+  "s": "Creates a user with a hashed password and rejects a username that is already taken.",
+  "bc": "Authors need accounts, and passwords must never be stored in clear text."
+ },
+ "examples/tutorial/flaskr/blog.py#create": {
+  "s": "Shows the new-post form and stores a submitted post with the signed-in user as author.",
+  "bc": "The blog exists so that signed-in authors can publish posts under their own name."
+ },
+ "examples/tutorial/flaskr/blog.py#get_post": {
+  "s": "Loads a post with its author and aborts with 404 if it is missing or 403 if the visitor is not its author.",
+  "bc": "An author may change only their own posts."
+ },
+ "examples/tutorial/flaskr/db.py#get_db": {
+  "s": "Opens one SQLite connection per request and reuses it for the rest of that request.",
+  "bc": "Every view in a request should see the same connection and the same uncommitted work."
+ }
+}

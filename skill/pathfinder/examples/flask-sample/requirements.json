@@ -1,0 +1,7 @@
+[{"id":"authors_only","title":"Only a signed-in author can change a post","area":"Tutorial app","need":"The blog lets anyone read, but writing must be tied to an account so that every post has a known author and nobody can alter someone else's words.","how":"A decorator turns anonymous visitors away from the write views, and the post loader refuses a post that belongs to another user.","flows":["newpost","signin"],"terms":[["g.user","The signed-in user's row, loaded before every request."]],"sources":["examples/tutorial/README.rst"],
+ "rules":[
+  {"r":"A visitor who is not signed in cannot open the create, update or delete views.","why":"Posts must have an author.","is":"met","ev":[{"p":"examples/tutorial/flaskr/auth.py","l":24,"s":"g.user is None"}]},
+  {"r":"An author can change only their own posts.","is":"met","ev":[{"p":"examples/tutorial/flaskr/blog.py","l":54,"s":"post[\"author_id\"] != g.user[\"id\"]"}]},
+  {"r":"A failed sign-in must not reveal whether the username exists.","is":"differs","note":"The code returns different messages for an unknown username and a wrong password.","ev":[{"p":"examples/tutorial/flaskr/auth.py","l":96,"s":"Incorrect username."}]},
+  {"r":"Repeated failed sign-ins are slowed down or locked out.","is":"open"}
+ ]}]

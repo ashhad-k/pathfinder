@@ -1,0 +1,11 @@
+{
+ "eventNotes": {
+  "request_started": "Sent before the before-request hooks run.",
+  "request_finished": "Sent after the response has been built.",
+  "got_request_exception": "Sent when an unhandled exception reaches the app.",
+  "request_tearing_down": "Sent while the request context is torn down, even after an error.",
+  "appcontext_tearing_down": "Sent while the app context is torn down.",
+  "appcontext_pushed": "Sent when an app context becomes active.",
+  "appcontext_popped": "Sent when an app context is removed."
+ }
+}

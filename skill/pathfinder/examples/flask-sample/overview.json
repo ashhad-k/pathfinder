@@ -1,0 +1,344 @@
+{
+ "what": "Flask is a small Python web framework. This sample page covers the framework's own package and Flaskr, the blog application its tutorial builds: sign-in, and posts that only their author may change.",
+ "sources": [
+  "README.md",
+  "examples/tutorial/README.rst"
+ ],
+ "diagrams": [
+  {
+   "id": "context",
+   "tab": "System context",
+   "kick": "System context",
+   "title": "A browser, the tutorial app, and the framework under it",
+   "sub": "The WSGI server calls Flask once per request. Flask finds the view, and the tutorial app's views read and write one SQLite file.",
+   "body": [
+    [
+     "ul",
+     [
+      "**Flask core** turns a WSGI call into a request context, runs hooks, calls one view and builds the response.",
+      "**The tutorial app** is two blueprints, auth and blog, and a small database helper."
+     ]
+    ],
+    [
+     "why",
+     "Views stay plain functions. Everything about the request reaches them through context objects that Flask sets up and tears down."
+    ]
+   ],
+   "cap": "Click a box to open that file or walk-through.",
+   "n": [
+    {
+     "id": "b",
+     "c": 0,
+     "r": 0,
+     "t": "Browser",
+     "hue": "v",
+     "kind": "actor"
+    },
+    {
+     "id": "w",
+     "c": 1,
+     "r": 0,
+     "t": "WSGI server",
+     "hue": "s",
+     "kind": "ext"
+    },
+    {
+     "id": "f",
+     "c": 1,
+     "r": 1.1,
+     "t": "Flask core",
+     "s": "src/flask/app.py",
+     "hue": "b",
+     "go": "#flow-request"
+    },
+    {
+     "id": "g",
+     "c": 2,
+     "r": 1.1,
+     "w": 2,
+     "h": 1,
+     "t": "Tutorial app (flaskr)",
+     "hue": "o",
+     "kind": "group"
+    },
+    {
+     "id": "a",
+     "c": 2,
+     "r": 1.1,
+     "t": "auth blueprint",
+     "s": "register, login",
+     "hue": "o",
+     "go": "examples/tutorial/flaskr/auth.py"
+    },
+    {
+     "id": "bl",
+     "c": 3,
+     "r": 1.1,
+     "t": "blog blueprint",
+     "s": "posts",
+     "hue": "o",
+     "go": "examples/tutorial/flaskr/blog.py"
+    },
+    {
+     "id": "d",
+     "c": 2.5,
+     "r": 2.4,
+     "t": "SQLite",
+     "s": "user, post",
+     "hue": "a",
+     "kind": "cyl"
+    }
+   ],
+   "e": [
+    [
+     "b",
+     "w",
+     "HTTP",
+     "v"
+    ],
+    [
+     "w",
+     "f",
+     "environ",
+     "s"
+    ],
+    [
+     "f",
+     "a",
+     "view",
+     "b"
+    ],
+    [
+     "f",
+     "bl",
+     "view",
+     "b",
+     {
+      "sides": "br"
+     }
+    ],
+    [
+     "a",
+     "d",
+     "",
+     "a"
+    ],
+    [
+     "bl",
+     "d",
+     "",
+     "a"
+    ]
+   ]
+  },
+  {
+   "id": "access",
+   "tab": "Who may write",
+   "kick": "Trust boundaries",
+   "title": "Reading is open, writing needs a signed-in author",
+   "sub": "One decorator guards the write views, and the post loader checks ownership.",
+   "body": [
+    [
+     "ul",
+     [
+      "`login_required` redirects anonymous visitors.",
+      "`get_post` aborts with 403 for another author's post."
+     ]
+    ]
+   ],
+   "cap": "See the requirement for the rule that is not met.",
+   "n": [
+    {
+     "id": "v",
+     "c": 0,
+     "r": 0,
+     "t": "Visitor",
+     "hue": "s",
+     "kind": "actor"
+    },
+    {
+     "id": "u",
+     "c": 2,
+     "r": 0,
+     "t": "Signed-in author",
+     "hue": "v",
+     "kind": "actor"
+    },
+    {
+     "id": "r",
+     "c": 0,
+     "r": 1.1,
+     "t": "index, login, register",
+     "s": "open",
+     "hue": "s",
+     "go": "#routes"
+    },
+    {
+     "id": "lr",
+     "c": 2,
+     "r": 1.1,
+     "t": "login_required",
+     "hue": "v",
+     "go": "examples/tutorial/flaskr/auth.py"
+    },
+    {
+     "id": "wv",
+     "c": 2,
+     "r": 2.2,
+     "t": "create, update, delete",
+     "s": "own posts only",
+     "hue": "o",
+     "go": "#reqs/authors_only"
+    }
+   ],
+   "e": [
+    [
+     "v",
+     "r",
+     "",
+     "s"
+    ],
+    [
+     "u",
+     "lr",
+     "",
+     "v"
+    ],
+    [
+     "lr",
+     "wv",
+     "",
+     "v"
+    ],
+    [
+     "v",
+     "lr",
+     "redirect",
+     "s",
+     {
+      "dash": 1
+     }
+    ]
+   ]
+  },
+  {
+   "id": "stack",
+   "tab": "Technology",
+   "kick": "Technology",
+   "title": "The stack, top to bottom",
+   "sub": "Named from pyproject.toml and the tutorial's files.",
+   "cap": "Chips only: this small sample gives no import counts. See the computed Technology in use tab for those.",
+   "layers": [
+    {
+     "t": "Tutorial app",
+     "s": "Flaskr",
+     "hue": "o",
+     "items": [
+      {
+       "t": "Blueprints",
+       "s": "auth, blog"
+      },
+      {
+       "t": "Jinja templates",
+       "s": "pages"
+      }
+     ]
+    },
+    {
+     "t": "Framework",
+     "s": "Flask and what it stands on",
+     "hue": "b",
+     "items": [
+      {
+       "t": "Flask",
+       "s": "request handling",
+       "go": "#flow-request"
+      },
+      {
+       "t": "Werkzeug",
+       "s": "WSGI and routing"
+      },
+      {
+       "t": "Jinja",
+       "s": "templates"
+      },
+      {
+       "t": "Click",
+       "s": "command line"
+      },
+      {
+       "t": "ItsDangerous",
+       "s": "signed session cookie"
+      }
+     ]
+    },
+    {
+     "t": "Data",
+     "hue": "a",
+     "items": [
+      {
+       "t": "SQLite",
+       "s": "one file, two tables"
+      }
+     ]
+    },
+    {
+     "t": "Testing",
+     "hue": "g",
+     "items": [
+      {
+       "t": "pytest",
+       "s": "tutorial tests"
+      },
+      {
+       "t": "coverage",
+       "s": "optional report"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "run": [
+  {
+   "t": "Tutorial app",
+   "note": "from examples/tutorial, per its README",
+   "steps": [
+    "pip install -e .",
+    "flask --app flaskr init-db",
+    "flask --app flaskr run --debug",
+    "pytest"
+   ]
+  }
+ ],
+ "first": {
+  "flows": [
+   "request",
+   "signin",
+   "newpost"
+  ],
+  "files": [
+   {
+    "p": "src/flask/app.py",
+    "why": "the request lifecycle"
+   },
+   {
+    "p": "examples/tutorial/flaskr/auth.py",
+    "why": "sign-in and the write guard"
+   }
+  ]
+ },
+ "terms": [
+  [
+   "Blueprint",
+   "A group of views registered on the app under a name and URL prefix."
+  ],
+  [
+   "g",
+   "An object that lives for one request; the tutorial keeps the user and the database connection on it."
+  ]
+ ],
+ "conventions": [
+  "Tests live next to the tutorial in examples/tutorial/tests and run with pytest."
+ ]
+}

@@ -1,0 +1,368 @@
+[
+ {
+  "id": "request",
+  "title": "What happens on one request",
+  "part": "The framework",
+  "sub": "The WSGI server calls the app once per request. Flask pushes a context, runs the before-request hooks, calls the one view the URL matched, then turns whatever it returned into a response.",
+  "lanes": [
+   [
+    "Browser",
+    "v"
+   ],
+   [
+    "Flask core",
+    "b"
+   ],
+   [
+    "Tutorial app",
+    "o"
+   ],
+   [
+    "SQLite",
+    "t"
+   ]
+  ],
+  "steps": [
+   {
+    "f": 0,
+    "t": 1,
+    "l": "WSGI call: environ",
+    "n": "wsgi_app builds a request context from the WSGI environ and pushes it, so `request`, `session` and `g` refer to this request for the rest of the call.",
+    "ev": [
+     {
+      "p": "src/flask/app.py",
+      "l": 1657,
+      "s": "ctx.push()"
+     },
+     {
+      "p": "src/flask/app.py",
+      "l": 1627,
+      "s": "def wsgi_app"
+     }
+    ]
+   },
+   {
+    "f": 1,
+    "t": 1,
+    "l": "full_dispatch_request",
+    "n": "full_dispatch_request sends the request_started signal and wraps everything that follows in one try block, so an exception raised by a hook or a view goes to handle_user_exception.",
+    "ev": [
+     {
+      "p": "src/flask/app.py",
+      "l": 1658,
+      "s": "full_dispatch_request"
+     },
+     {
+      "p": "src/flask/app.py",
+      "l": 1048,
+      "s": "request_started.send"
+     }
+    ]
+   },
+   {
+    "f": 1,
+    "t": 2,
+    "l": "before-request hooks",
+    "n": "preprocess_request runs the app's hooks and then each blueprint's. A hook that returns a value ends the request there: the view is never called.",
+    "ev": [
+     {
+      "p": "src/flask/app.py",
+      "l": 1049,
+      "s": "preprocess_request"
+     },
+     {
+      "p": "src/flask/app.py",
+      "l": 1434,
+      "s": "before_func"
+     }
+    ]
+   },
+   {
+    "f": 1,
+    "t": 2,
+    "l": "call the matched view",
+    "n": "dispatch_request looks the endpoint up in view_functions and calls it with the URL arguments. Routing errors found earlier are raised here.",
+    "ev": [
+     {
+      "p": "src/flask/app.py",
+      "l": 1021,
+      "s": "view_functions[rule.endpoint]"
+     },
+     {
+      "p": "src/flask/app.py",
+      "l": 1051,
+      "s": "dispatch_request"
+     }
+    ]
+   },
+   {
+    "f": 2,
+    "t": 1,
+    "r": 1,
+    "l": "return value",
+    "n": "finalize_request turns the view's return value (a string, a tuple, a dict, a Response) into a Response object with make_response.",
+    "ev": [
+     {
+      "p": "src/flask/app.py",
+      "l": 1078,
+      "s": "make_response"
+     },
+     {
+      "p": "src/flask/app.py",
+      "l": 1054,
+      "s": "finalize_request"
+     }
+    ]
+   },
+   {
+    "f": 1,
+    "t": 1,
+    "l": "after hooks, save session",
+    "n": "process_response runs the after-request functions, then saves the session into the response unless it is the null session. This is where the session cookie is written.",
+    "ev": [
+     {
+      "p": "src/flask/app.py",
+      "l": 1467,
+      "s": "save_session"
+     },
+     {
+      "p": "src/flask/app.py",
+      "l": 1080,
+      "s": "process_response"
+     }
+    ]
+   },
+   {
+    "f": 1,
+    "t": 0,
+    "r": 1,
+    "l": "status, headers, body",
+    "n": "The Response object is itself a WSGI application: calling it with environ and start_response sends the reply.",
+    "ev": [
+     {
+      "p": "src/flask/app.py",
+      "l": 1665,
+      "s": "response(environ, start_response)"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "signin",
+  "title": "Signing in to the tutorial app",
+  "part": "The tutorial app",
+  "sub": "The login view checks the password hash and stores only the user id in the signed session cookie. Every later request reloads the user from the database before any view runs.",
+  "lanes": [
+   [
+    "Browser",
+    "v"
+   ],
+   [
+    "Flask core",
+    "b"
+   ],
+   [
+    "Tutorial app",
+    "o"
+   ],
+   [
+    "SQLite",
+    "t"
+   ]
+  ],
+  "steps": [
+   {
+    "f": 0,
+    "t": 2,
+    "l": "POST /auth/login",
+    "n": "The login view reads the username and password from the form.",
+    "ev": [
+     {
+      "p": "examples/tutorial/flaskr/auth.py",
+      "l": 85,
+      "s": "def login"
+     }
+    ]
+   },
+   {
+    "f": 2,
+    "t": 3,
+    "l": "find user by name",
+    "n": "The lookup uses a bound parameter, so the username is never spliced into the SQL text.",
+    "ev": [
+     {
+      "p": "examples/tutorial/flaskr/auth.py",
+      "l": 92,
+      "s": "db.execute"
+     },
+     {
+      "p": "examples/tutorial/flaskr/db.py",
+      "l": 9,
+      "s": "def get_db"
+     }
+    ]
+   },
+   {
+    "f": 2,
+    "t": 2,
+    "l": "check the password hash",
+    "n": "check_password_hash compares the submitted password with the stored hash. The two failures give different messages, which tells a caller whether a username exists.",
+    "ev": [
+     {
+      "p": "examples/tutorial/flaskr/auth.py",
+      "l": 98,
+      "s": "check_password_hash"
+     }
+    ]
+   },
+   {
+    "f": 2,
+    "t": 1,
+    "l": "session: user_id only",
+    "n": "The session is cleared first and then holds just the user id, so nothing from an earlier session survives the sign-in.",
+    "ev": [
+     {
+      "p": "examples/tutorial/flaskr/auth.py",
+      "l": 104,
+      "s": "session[\"user_id\"]"
+     }
+    ]
+   },
+   {
+    "f": 1,
+    "t": 0,
+    "r": 1,
+    "l": "redirect + session cookie",
+    "n": "The view returns a redirect to the index; Flask writes the session cookie while finishing the response.",
+    "ev": [
+     {
+      "p": "examples/tutorial/flaskr/auth.py",
+      "l": 105,
+      "s": "redirect"
+     },
+     {
+      "p": "src/flask/app.py",
+      "l": 1467,
+      "s": "save_session"
+     }
+    ]
+   },
+   {
+    "f": 0,
+    "t": 2,
+    "l": "next request, any URL",
+    "n": "load_logged_in_user is registered with before_app_request, so it runs before every view in the app, not only the auth blueprint's.",
+    "ev": [
+     {
+      "p": "examples/tutorial/flaskr/auth.py",
+      "l": 33,
+      "s": "def load_logged_in_user"
+     }
+    ]
+   },
+   {
+    "f": 2,
+    "t": 3,
+    "l": "load user by id",
+    "n": "The user row is read again on each request and kept on `g` for that request only. A deleted user stops being signed in at once.",
+    "ev": [
+     {
+      "p": "examples/tutorial/flaskr/auth.py",
+      "l": 42,
+      "s": "SELECT * FROM user WHERE id"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "newpost",
+  "title": "Creating a post",
+  "part": "The tutorial app",
+  "sub": "The create view is wrapped by login_required, which redirects anonymous visitors. The post is stored with the signed-in user's id as author, taken from the server side and not from the form.",
+  "lanes": [
+   [
+    "Browser",
+    "v"
+   ],
+   [
+    "Flask core",
+    "b"
+   ],
+   [
+    "Tutorial app",
+    "o"
+   ],
+   [
+    "SQLite",
+    "t"
+   ]
+  ],
+  "steps": [
+   {
+    "f": 0,
+    "t": 2,
+    "l": "POST /create",
+    "n": "The route accepts GET for the form and POST for the submission.",
+    "ev": [
+     {
+      "p": "examples/tutorial/flaskr/blog.py",
+      "l": 62,
+      "s": "def create"
+     }
+    ]
+   },
+   {
+    "f": 2,
+    "t": 2,
+    "l": "signed in, or redirect",
+    "n": "login_required runs first: with no user on `g` it returns a redirect to the login page and the view body never runs.",
+    "ev": [
+     {
+      "p": "examples/tutorial/flaskr/auth.py",
+      "l": 24,
+      "s": "g.user is None"
+     },
+     {
+      "p": "examples/tutorial/flaskr/auth.py",
+      "l": 19,
+      "s": "def login_required"
+     }
+    ]
+   },
+   {
+    "f": 2,
+    "t": 3,
+    "l": "INSERT post",
+    "n": "The author id comes from g.user, which was loaded from the session before the view ran, so a form field cannot set another author.",
+    "ev": [
+     {
+      "p": "examples/tutorial/flaskr/blog.py",
+      "l": 76,
+      "s": "db.execute"
+     },
+     {
+      "p": "examples/tutorial/flaskr/blog.py",
+      "l": 78,
+      "s": "g.user[\"id\"]"
+     }
+    ]
+   },
+   {
+    "f": 2,
+    "t": 0,
+    "r": 1,
+    "l": "redirect to the index",
+    "n": "After the commit the browser is sent back to the list of posts.",
+    "ev": [
+     {
+      "p": "examples/tutorial/flaskr/blog.py",
+      "l": 81,
+      "s": "redirect"
+     }
+    ]
+   }
+  ]
+ }
+]

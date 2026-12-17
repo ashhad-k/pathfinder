@@ -1,0 +1,707 @@
+[
+ {
+  "id": "tenant_isolation",
+  "title": "An organisation's data is never visible to another",
+  "area": "Tenancy",
+  "need": "BottleCRM keeps every customer's records in the same database and tables. A single missed filter would show one company's leads, tickets or invoices to another. The project states it is under active attack and that this is the first thing an attacker tries.",
+  "how": "Isolation is enforced twice. In code, every query filters by the caller's organisation. In PostgreSQL, row-level security policies compare each row's org to a session variable that middleware sets from the signed token.",
+  "flows": [
+   "request_path",
+   "sla_scan"
+  ],
+  "terms": [
+   [
+    "Organisation",
+    "The tenant. Every org-scoped record carries an org foreign key."
+   ],
+   [
+    "Profile",
+    "A user's membership of one organisation, with that membership's role. Permission checks read request.profile, never request.user."
+   ],
+   [
+    "RLS context",
+    "The Postgres session variable app.current_org that row-level security policies read. A request with none set sees zero rows."
+   ],
+   [
+    "Tenant",
+    "Not a model here; the general word for one organisation's isolated data."
+   ]
+  ],
+  "sources": [
+   "docs/architecture/multi-tenancy-and-rls.md",
+   "docs/architecture/overview.md",
+   "CLAUDE.md"
+  ],
+  "rules": [
+   {
+    "r": "The organisation comes from the signed token, never from a header or the request body.",
+    "is": "met",
+    "why": "A client-supplied organisation id is the simplest way to read another tenant.",
+    "ev": [
+     {
+      "p": "backend/common/middleware/get_company.py",
+      "l": 256,
+      "s": "org_id = access_token.get(\"org_id\")"
+     }
+    ]
+   },
+   {
+    "r": "The membership is re-checked on every request, so a revoked member loses access at once.",
+    "is": "met",
+    "ev": [
+     {
+      "p": "backend/common/middleware/get_company.py",
+      "l": 267,
+      "s": "user_id=user_id, org_id=org_id, is_active=True"
+     }
+    ]
+   },
+   {
+    "r": "A request with no organisation never reaches a view.",
+    "is": "met",
+    "ev": [
+     {
+      "p": "backend/common/middleware/rls_context.py",
+      "l": 207,
+      "s": "status=403"
+     },
+     {
+      "p": "backend/common/permissions.py",
+      "l": 95,
+      "s": "class HasOrgContext"
+     }
+    ]
+   },
+   {
+    "r": "The database is told the organisation on every request, and the setting is cleared afterwards.",
+    "is": "met",
+    "why": "A pooled connection must not carry one tenant's context into the next request.",
+    "ev": [
+     {
+      "p": "backend/common/middleware/rls_context.py",
+      "l": 242,
+      "s": "set_config('app.current_org', %s, false)"
+     },
+     {
+      "p": "backend/common/middleware/rls_context.py",
+      "l": 251,
+      "s": "set_config('app.current_org', '', false)"
+     }
+    ]
+   },
+   {
+    "r": "Every org-scoped table has a forced isolation policy, including for the table owner.",
+    "is": "met",
+    "ev": [
+     {
+      "p": "backend/common/rls/__init__.py",
+      "l": 262,
+      "s": "FORCE ROW LEVEL SECURITY"
+     },
+     {
+      "p": "backend/common/rls/__init__.py",
+      "l": 34,
+      "s": "ORG_SCOPED_TABLES = ["
+     }
+    ]
+   },
+   {
+    "r": "A record in another organisation answers 404, not 403.",
+    "is": "met",
+    "why": "A 403 would confirm the id exists somewhere.",
+    "ev": [
+     {
+      "p": "backend/common/lookups.py",
+      "l": 37,
+      "s": "model.objects.filter(pk=pk, org=org, **extra)"
+     }
+    ]
+   },
+   {
+    "r": "Background jobs set the organisation themselves before any query.",
+    "is": "met",
+    "why": "Workers run no middleware.",
+    "ev": [
+     {
+      "p": "backend/cases/tasks.py",
+      "l": 244,
+      "s": "set_rls_context(org.id)"
+     },
+     {
+      "p": "backend/common/tasks.py",
+      "l": 30,
+      "s": "def set_rls_context"
+     }
+    ]
+   },
+   {
+    "r": "All tenant-owned models inherit BaseOrgModel.",
+    "is": "partial",
+    "note": "The base class states this intent, and 25 newer models follow it. The core models (Lead, Account, Contact, Opportunity, Case, Task) declare their own org field instead, by a recorded decision. Protection comes from the policy list, not the base class, so this is a convention gap and not a hole. The architecture document still says only four models inherit it.",
+    "ev": [
+     {
+      "p": "backend/common/base.py",
+      "l": 125,
+      "s": "All tenant-owned models should inherit from this"
+     },
+     {
+      "p": "backend/leads/models.py",
+      "l": 29,
+      "s": "class Lead(AssignableMixin, BaseModel)"
+     },
+     {
+      "p": "backend/leads/models.py",
+      "l": 129,
+      "s": "org = models.ForeignKey(Org, on_delete=models.CASCADE, related_name=\"leads\")"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "identity",
+  "title": "Nobody can act as someone else or keep access they have lost",
+  "area": "Tenancy",
+  "need": "Account takeover and privilege escalation are the two attacks the project names. Sessions must be short, stolen tokens must die quickly, and losing a membership must end access without waiting for a token to expire.",
+  "how": "Sign-in is by emailed link or Google. Access tokens last an hour. Refresh tokens rotate and the old one is blacklisted. Membership is re-validated when refreshing and when switching organisation.",
+  "flows": [
+   "signin"
+  ],
+  "terms": [
+   [
+    "Access token",
+    "A one-hour JWT carrying user id and, once chosen, org_id."
+   ],
+   [
+    "Personal access token",
+    "A long-lived token a member creates for scripts; resolved before the JWT path."
+   ],
+   [
+    "Organisation API key",
+    "A key that acts as the organisation's first active admin."
+   ]
+  ],
+  "sources": [
+   "docs/architecture/authentication.md",
+   "CLAUDE.md"
+  ],
+  "rules": [
+   {
+    "r": "Access tokens expire after one hour.",
+    "is": "met",
+    "ev": [
+     {
+      "p": "backend/crm/settings.py",
+      "l": 647,
+      "s": "\"ACCESS_TOKEN_LIFETIME\": timedelta(hours=1)"
+     }
+    ]
+   },
+   {
+    "r": "A refresh token works once; using it retires it.",
+    "is": "met",
+    "ev": [
+     {
+      "p": "backend/crm/settings.py",
+      "l": 650,
+      "s": "\"ROTATE_REFRESH_TOKENS\": True"
+     },
+     {
+      "p": "backend/common/views/auth_views.py",
+      "l": 532,
+      "s": "token.blacklist()"
+     }
+    ]
+   },
+   {
+    "r": "Refreshing fails if the membership was revoked.",
+    "is": "met",
+    "ev": [
+     {
+      "p": "backend/common/views/auth_views.py",
+      "l": 515,
+      "s": "Membership revoked for org"
+     }
+    ]
+   },
+   {
+    "r": "Switching organisation requires an active membership there.",
+    "is": "met",
+    "ev": [
+     {
+      "p": "backend/common/views/auth_views.py",
+      "l": 741,
+      "s": "user=request.user, org_id=org_id, is_active=True"
+     }
+    ]
+   },
+   {
+    "r": "A Google sign-in is accepted only for a verified email address.",
+    "is": "met",
+    "why": "An unverified address must not claim an existing account.",
+    "ev": [
+     {
+      "p": "backend/common/views/auth_views.py",
+      "l": 81,
+      "s": "def _google_email_is_verified"
+     }
+    ]
+   },
+   {
+    "r": "Platform super-admin is an explicit flag, never inferred from an email address or domain.",
+    "is": "met",
+    "why": "Inferring it from a domain turns an ordinary sign-up into platform-wide access.",
+    "ev": [
+     {
+      "p": "backend/common/permissions.py",
+      "l": 166,
+      "s": "return bool(user.is_active and user.is_superuser)"
+     }
+    ]
+   },
+   {
+    "r": "A personal access token is never handed to the JWT decoder.",
+    "is": "met",
+    "ev": [
+     {
+      "p": "backend/common/middleware/get_company.py",
+      "l": 127,
+      "s": "raw_pat = self._extract_pat(request)"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "roles",
+  "title": "What admins and members may do",
+  "area": "Roles and access",
+  "need": "A sales rep should see and edit the leads and tickets that are theirs, not the whole company's, and should not be able to destroy records or change settings. The rule has to be the same in the list, the detail page and every nested route, or people hit walls the product did not intend.",
+  "how": "Each module has one access file that answers who may read, write and delete, as both a single-record check and a queryset. Views start from the queryset, so a hidden record is the same 404 as a missing one.",
+  "flows": [
+   "request_path",
+   "convert_lead"
+  ],
+  "sources": [
+   "docs/architecture/permissions-and-roles.md",
+   "backend/leads/access.py",
+   "backend/cases/access.py"
+  ],
+  "rules": [
+   {
+    "r": "An organisation admin is a profile with role ADMIN or with the is_organization_admin flag.",
+    "is": "differs",
+    "note": "The permissions document says either one is enough and tells authors to check both. The code checks role ADMIN, or a Django superuser's profile, and deliberately ignores the flag: it used to be writable and let an admin grant a hidden admin. The code is the newer and safer rule; the document is behind it.",
+    "ev": [
+     {
+      "p": "backend/common/permissions.py",
+      "l": 11,
+      "s": "def is_org_admin"
+     },
+     {
+      "p": "backend/common/permissions.py",
+      "l": 34,
+      "s": "This deliberately does not consult ``is_organization_admin``"
+     }
+    ]
+   },
+   {
+    "r": "Changing configuration needs an admin who is a person, not an app.",
+    "is": "met",
+    "why": "A leaked app key must not be able to reconfigure the organisation.",
+    "ev": [
+     {
+      "p": "backend/common/permissions.py",
+      "l": 66,
+      "s": "return is_org_admin(profile) and not getattr(profile, \"is_app\", False)"
+     }
+    ]
+   },
+   {
+    "r": "A member sees only leads they created or are assigned; an admin sees all.",
+    "is": "met",
+    "ev": [
+     {
+      "p": "backend/leads/access.py",
+      "l": 53,
+      "s": "qs = Lead.objects.filter(org=profile.org)"
+     },
+     {
+      "p": "backend/leads/access.py",
+      "l": 31,
+      "s": "if profile.user_id == lead.created_by_id:"
+     }
+    ]
+   },
+   {
+    "r": "An assignee may edit a lead or ticket but not delete it.",
+    "is": "met",
+    "why": "Work that was handed to you is a reason to do it, not to erase it.",
+    "ev": [
+     {
+      "p": "backend/leads/access.py",
+      "l": 36,
+      "s": "def may_delete_lead"
+     },
+     {
+      "p": "backend/cases/access.py",
+      "l": 144,
+      "s": "def assert_case_delete_access"
+     }
+    ]
+   },
+   {
+    "r": "A watcher may read a ticket but not change it.",
+    "is": "met",
+    "ev": [
+     {
+      "p": "backend/cases/access.py",
+      "l": 122,
+      "s": "return case.watchers.filter(id=profile.id).exists()"
+     },
+     {
+      "p": "backend/cases/access.py",
+      "l": 125,
+      "s": "def has_case_write_access"
+     }
+    ]
+   },
+   {
+    "r": "Every view requires a signed-in user and an organisation context.",
+    "is": "partial",
+    "note": "The scan finds permission classes on 80% of 313 routes. The rest are the public ones by design (sign-in, portal, public forms and lead intake, help centre), which check a key or token by hand. Review those by hand: the Routes view lists them.",
+    "ev": [
+     {
+      "p": "backend/leads/views/lead_views.py",
+      "l": 227,
+      "s": "permission_classes = (IsAuthenticated, HasOrgContext)"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "lead_conversion",
+  "title": "A lead becomes a customer exactly once, with its history",
+  "area": "Sales",
+  "need": "Conversion is the moment a prospect becomes an account the team bills and supports. It must not create duplicate accounts, lose the conversation history, half-finish, or quietly give a rep an account that belongs to someone else.",
+  "how": "Setting a lead's status to converted runs one transaction that creates or joins the account by name, creates or links the contact by email, optionally opens a deal, moves comments, attachments and interactions, and only then marks the lead converted.",
+  "flows": [
+   "convert_lead"
+  ],
+  "rules": [
+   {
+    "r": "Conversion is all or nothing.",
+    "is": "met",
+    "ev": [
+     {
+      "p": "backend/leads/views/lead_views.py",
+      "l": 91,
+      "s": "with transaction.atomic():"
+     }
+    ]
+   },
+   {
+    "r": "An existing account with the same name in the organisation is joined, not duplicated.",
+    "is": "met",
+    "ev": [
+     {
+      "p": "backend/leads/services.py",
+      "l": 104,
+      "s": "account, created = Account.objects.get_or_create("
+     }
+    ]
+   },
+   {
+    "r": "Conversion is refused if it would join an account the caller cannot open.",
+    "is": "met",
+    "why": "Joining copies the lead's assignees onto the account, which would hand the account to the caller.",
+    "ev": [
+     {
+      "p": "backend/leads/services.py",
+      "l": 47,
+      "s": "if not has_account_access(request.profile, account):"
+     },
+     {
+      "p": "backend/leads/services.py",
+      "l": 98,
+      "s": "refusal = conversion_refusal(request, lead_obj)"
+     }
+    ]
+   },
+   {
+    "r": "An existing contact with the lead's email is linked, not duplicated.",
+    "is": "met",
+    "ev": [
+     {
+      "p": "backend/leads/services.py",
+      "l": 154,
+      "s": "contact, contact_created = Contact.objects.get_or_create("
+     }
+    ]
+   },
+   {
+    "r": "The lead is marked converted only after everything else succeeded.",
+    "is": "met",
+    "ev": [
+     {
+      "p": "backend/leads/services.py",
+      "l": 249,
+      "s": "lead_obj.status = \"converted\""
+     }
+    ]
+   },
+   {
+    "r": "A converted lead no longer appears in the working list.",
+    "is": "met",
+    "ev": [
+     {
+      "p": "backend/leads/views/lead_views.py",
+      "l": 131,
+      "s": ".exclude(status=\"converted\")"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "lead_intake_rule",
+  "title": "Leads from outside systems arrive once, into the right organisation",
+  "area": "Sales",
+  "need": "Ad platforms and web forms deliver leads without a person signed in, and they retry. The business needs every real lead captured, none duplicated, none filed under the wrong customer, and a public address that cannot be used to flood or probe the system.",
+  "how": "Each intake has its own address and keys. The address decides the organisation, the key proves the sender, an external id recognises a repeat, and limits apply per intake.",
+  "flows": [
+   "lead_intake"
+  ],
+  "sources": [
+   "docs/features/lead-capture.md"
+  ],
+  "rules": [
+   {
+    "r": "The organisation is decided by the intake address, not by anything the sender says.",
+    "is": "met",
+    "ev": [
+     {
+      "p": "backend/leads/views/intake_public_views.py",
+      "l": 162,
+      "s": "set_rls_context(org_id)"
+     }
+    ]
+   },
+   {
+    "r": "The sender must present the intake's key, compared in constant time.",
+    "is": "met",
+    "ev": [
+     {
+      "p": "backend/leads/views/intake_public_views.py",
+      "l": 448,
+      "s": "hmac.compare_digest(presented, key)"
+     }
+    ]
+   },
+   {
+    "r": "An unknown or switched-off intake is indistinguishable from a wrong address.",
+    "is": "met",
+    "ev": [
+     {
+      "p": "backend/leads/views/intake_public_views.py",
+      "l": 169,
+      "s": "status.HTTP_404_NOT_FOUND"
+     }
+    ]
+   },
+   {
+    "r": "A repeated delivery does not create a second lead.",
+    "is": "met",
+    "ev": [
+     {
+      "p": "backend/leads/views/intake_public_views.py",
+      "l": 244,
+      "s": "_seen(intake, reading.external_id) or receive_lead("
+     }
+    ]
+   },
+   {
+    "r": "Posts are limited per intake, per minute and per day.",
+    "is": "met",
+    "ev": [
+     {
+      "p": "backend/leads/views/intake_public_views.py",
+      "l": 283,
+      "s": "IntakeMinuteThrottle(), IntakeDayThrottle()"
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "sla",
+  "title": "A ticket past its deadline is escalated, but not endlessly",
+  "area": "Support",
+  "need": "Support promises response and resolution times. When one is missed someone must be told or the ticket moved, automatically. Escalating the same ticket every five minutes forever would train people to ignore it.",
+  "how": "A scheduled scan checks open tickets against their deadlines and applies the escalation policy for the ticket's priority, with a cap and a cooldown.",
+  "flows": [
+   "sla_scan"
+  ],
+  "rules": [
+   {
+    "r": "Breached tickets are looked for every five minutes.",
+    "is": "met",
+    "ev": [
+     {
+      "p": "backend/crm/celery.py",
+      "l": 60,
+      "s": "crontab(minute=\"*/5\")"
+     }
+    ]
+   },
+   {
+    "r": "Closed, rejected and duplicate tickets are never escalated.",
+    "is": "met",
+    "ev": [
+     {
+      "p": "backend/cases/workflow.py",
+      "l": 8,
+      "s": "TERMINAL_STATUSES"
+     },
+     {
+      "p": "backend/cases/tasks.py",
+      "l": 133,
+      "s": ".exclude(status__in=TERMINAL_STATUSES)"
+     }
+    ]
+   },
+   {
+    "r": "A ticket is escalated at most three times.",
+    "is": "met",
+    "ev": [
+     {
+      "p": "backend/cases/tasks.py",
+      "l": 53,
+      "s": "ESCALATION_COUNT_CAP = 3"
+     }
+    ]
+   },
+   {
+    "r": "A ticket is not escalated again within an hour.",
+    "is": "met",
+    "ev": [
+     {
+      "p": "backend/cases/tasks.py",
+      "l": 55,
+      "s": "ESCALATION_COOLDOWN_MINUTES = 60"
+     },
+     {
+      "p": "backend/cases/tasks.py",
+      "l": 137,
+      "s": "last_escalation_fired_at__lt=cooldown_cutoff"
+     }
+    ]
+   },
+   {
+    "r": "An organisation with Tickets switched off is not escalated, even for deadlines that passed while it was off.",
+    "is": "met",
+    "ev": [
+     {
+      "p": "backend/cases/tasks.py",
+      "l": 124,
+      "s": "if not module_is_available(org, \"tickets\"):"
+     }
+    ]
+   },
+   {
+    "r": "Every escalation is recorded.",
+    "is": "met",
+    "ev": [
+     {
+      "p": "backend/cases/tasks.py",
+      "l": 206,
+      "s": "action=\"ESCALATED\""
+     }
+    ]
+   }
+  ]
+ },
+ {
+  "id": "webhooks",
+  "title": "Outgoing webhooks are trustworthy and cannot be turned against the server",
+  "area": "Integrations",
+  "need": "Customers wire BottleCRM to their own systems. Receivers must be able to prove a call came from BottleCRM, must not be told about changes that never happened, and a customer-supplied URL must not become a way into the host's network.",
+  "how": "Deliveries are rows queued on commit, signed with the endpoint's secret, sent only to public addresses, and retried on a fixed schedule.",
+  "flows": [
+   "eventflow"
+  ],
+  "rules": [
+   {
+    "r": "A webhook is sent only after the change is committed.",
+    "is": "met",
+    "ev": [
+     {
+      "p": "backend/webhooks/emit.py",
+      "l": 229,
+      "s": "transaction.on_commit(lambda: _send(delivery_id, org_id))"
+     }
+    ]
+   },
+   {
+    "r": "Each delivery is signed with HMAC-SHA256 over a timestamp and the body.",
+    "is": "met",
+    "ev": [
+     {
+      "p": "backend/webhooks/tasks.py",
+      "l": 59,
+      "s": "hashlib.sha256"
+     },
+     {
+      "p": "backend/webhooks/tasks.py",
+      "l": 78,
+      "s": "\"X-BottleCRM-Signature\""
+     }
+    ]
+   },
+   {
+    "r": "Deliveries are never sent to private or internal addresses.",
+    "is": "met",
+    "ev": [
+     {
+      "p": "backend/webhooks/ssrf.py",
+      "l": 85,
+      "s": "def is_blocked"
+     },
+     {
+      "p": "backend/webhooks/tasks.py",
+      "l": 133,
+      "s": "ssrf.post(endpoint.url"
+     }
+    ]
+   },
+   {
+    "r": "The same attempt is never sent twice.",
+    "is": "met",
+    "ev": [
+     {
+      "p": "backend/webhooks/tasks.py",
+      "l": 107,
+      "s": ".update(next_attempt_at=now + CLAIM)"
+     }
+    ]
+   },
+   {
+    "r": "A failed delivery is retried five times over about nine hours, then marked failed.",
+    "is": "met",
+    "ev": [
+     {
+      "p": "backend/webhooks/tasks.py",
+      "l": 42,
+      "s": "BACKOFF = ("
+     },
+     {
+      "p": "backend/webhooks/tasks.py",
+      "l": 156,
+      "s": "if attempts < MAX_ATTEMPTS:"
+     }
+    ]
+   }
+  ]
+ }
+]

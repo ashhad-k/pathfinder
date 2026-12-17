@@ -1,0 +1,407 @@
+{
+ "name": "BottleCRM (Django-CRM)",
+ "exclude": [
+  "mobile/**",
+  "docs/**"
+ ],
+ "kinds": {
+  "order": [
+   "config",
+   "routes",
+   "views",
+   "serializers",
+   "access rules",
+   "jobs",
+   "events",
+   "models",
+   "middleware",
+   "web server side",
+   "web lib",
+   "ui",
+   "util",
+   "other"
+  ],
+  "rules": [
+   [
+    "backend/crm/**",
+    "config"
+   ],
+   [
+    "backend/**/urls.py",
+    "routes"
+   ],
+   [
+    "backend/**/*_urls.py",
+    "routes"
+   ],
+   [
+    "backend/**/app_urls/**",
+    "routes"
+   ],
+   [
+    "backend/**/public_urls.py",
+    "routes"
+   ],
+   [
+    "backend/**/middleware/**",
+    "middleware"
+   ],
+   [
+    "backend/**/middleware.py",
+    "middleware"
+   ],
+   [
+    "backend/**/access.py",
+    "access rules"
+   ],
+   [
+    "backend/**/*_access.py",
+    "access rules"
+   ],
+   [
+    "backend/common/permissions.py",
+    "access rules"
+   ],
+   [
+    "backend/common/lookups.py",
+    "access rules"
+   ],
+   [
+    "backend/**/ownership.py",
+    "access rules"
+   ],
+   [
+    "backend/**/parent_guards.py",
+    "access rules"
+   ],
+   [
+    "backend/common/rls/**",
+    "access rules"
+   ],
+   [
+    "backend/common/pat_auth.py",
+    "access rules"
+   ],
+   [
+    "backend/common/portal_auth.py",
+    "access rules"
+   ],
+   [
+    "backend/common/scopes.py",
+    "access rules"
+   ],
+   [
+    "backend/**/views.py",
+    "views"
+   ],
+   [
+    "backend/**/*_views.py",
+    "views"
+   ],
+   [
+    "backend/**/views/**",
+    "views"
+   ],
+   [
+    "backend/**/serializer.py",
+    "serializers"
+   ],
+   [
+    "backend/**/serializers.py",
+    "serializers"
+   ],
+   [
+    "backend/**/*_serializers.py",
+    "serializers"
+   ],
+   [
+    "backend/**/*serializer*.py",
+    "serializers"
+   ],
+   [
+    "backend/**/models.py",
+    "models"
+   ],
+   [
+    "backend/common/base.py",
+    "models"
+   ],
+   [
+    "backend/common/mixins.py",
+    "models"
+   ],
+   [
+    "backend/**/tasks.py",
+    "jobs"
+   ],
+   [
+    "backend/**/signals.py",
+    "events"
+   ],
+   [
+    "backend/webhooks/emit.py",
+    "events"
+   ],
+   [
+    "backend/webhooks/events.py",
+    "events"
+   ],
+   [
+    "backend/**/management/**",
+    "util"
+   ],
+   [
+    "backend/**",
+    "other"
+   ],
+   [
+    "frontend/src/hooks.server.ts",
+    "web server side"
+   ],
+   [
+    "frontend/src/**/+page.server.ts",
+    "web server side"
+   ],
+   [
+    "frontend/src/**/+layout.server.ts",
+    "web server side"
+   ],
+   [
+    "frontend/src/**/+server.ts",
+    "web server side"
+   ],
+   [
+    "frontend/src/lib/server/**",
+    "web server side"
+   ],
+   [
+    "frontend/src/**/*.svelte",
+    "ui"
+   ],
+   [
+    "frontend/src/**",
+    "web lib"
+   ]
+  ]
+ },
+ "slices": [
+  [
+   "backend/leads/**",
+   "leads"
+  ],
+  [
+   "frontend/src/routes/(app)/leads/**",
+   "leads"
+  ],
+  [
+   "backend/cases/**",
+   "tickets"
+  ],
+  [
+   "frontend/src/routes/(app)/tickets/**",
+   "tickets"
+  ],
+  [
+   "backend/opportunity/**",
+   "deals"
+  ],
+  [
+   "frontend/src/routes/(app)/pipeline/**",
+   "deals"
+  ],
+  [
+   "backend/accounts/**",
+   "accounts"
+  ],
+  [
+   "frontend/src/routes/(app)/accounts/**",
+   "accounts"
+  ],
+  [
+   "backend/contacts/**",
+   "contacts"
+  ],
+  [
+   "frontend/src/routes/(app)/contacts/**",
+   "contacts"
+  ],
+  [
+   "backend/tasks/**",
+   "tasks"
+  ],
+  [
+   "frontend/src/routes/(app)/tasks/**",
+   "tasks"
+  ],
+  [
+   "backend/invoices/**",
+   "invoices"
+  ],
+  [
+   "frontend/src/routes/(app)/invoices/**",
+   "invoices"
+  ],
+  [
+   "backend/orders/**",
+   "orders"
+  ],
+  [
+   "backend/webforms/**",
+   "web forms"
+  ],
+  [
+   "backend/webhooks/**",
+   "webhooks"
+  ],
+  [
+   "backend/automation/**",
+   "automation"
+  ],
+  [
+   "backend/interactions/**",
+   "interactions"
+  ],
+  [
+   "backend/business_hours/**",
+   "business hours"
+  ],
+  [
+   "backend/macros/**",
+   "macros"
+  ],
+  [
+   "backend/projects/**",
+   "projects"
+  ],
+  [
+   "frontend/src/routes/(app)/projects/**",
+   "projects"
+  ],
+  [
+   "backend/common/middleware/**",
+   "identity and tenancy"
+  ],
+  [
+   "backend/common/rls/**",
+   "identity and tenancy"
+  ],
+  [
+   "backend/common/permissions.py",
+   "identity and tenancy"
+  ],
+  [
+   "backend/common/lookups.py",
+   "identity and tenancy"
+  ],
+  [
+   "backend/common/views/auth_views.py",
+   "sign-in and tokens"
+  ],
+  [
+   "backend/common/pat_auth.py",
+   "sign-in and tokens"
+  ],
+  [
+   "backend/common/external_auth.py",
+   "sign-in and tokens"
+  ],
+  [
+   "backend/common/portal*",
+   "customer portal"
+  ],
+  [
+   "backend/common/**",
+   "platform (common)"
+  ],
+  [
+   "backend/crm/**",
+   "project config"
+  ],
+  [
+   "frontend/src/routes/(app)/settings/**",
+   "settings"
+  ],
+  [
+   "frontend/src/routes/(no-layout)/**",
+   "sign-in and public pages"
+  ],
+  [
+   "frontend/src/lib/server/**",
+   "web server data layer"
+  ],
+  [
+   "frontend/src/lib/v2/**",
+   "web design system"
+  ],
+  [
+   "frontend/src/lib/components/**",
+   "web design system"
+  ],
+  [
+   "frontend/src/hooks.server.ts",
+   "sign-in and tokens"
+  ],
+  [
+   "frontend/src/routes/(app)/**",
+   "other app pages"
+  ],
+  [
+   "frontend/src/**",
+   "web shared code"
+  ]
+ ],
+ "layerRules": [
+  {
+   "from": "models",
+   "to": [
+    "views",
+    "routes",
+    "serializers",
+    "jobs"
+   ]
+  },
+  {
+   "from": "access rules",
+   "to": [
+    "views",
+    "routes"
+   ]
+  },
+  {
+   "from": [
+    "ui",
+    "web lib"
+   ],
+   "to": [
+    "web server side"
+   ]
+  },
+  {
+   "to": "routes",
+   "notFrom": [
+    "routes",
+    "config"
+   ]
+  }
+ ],
+ "layerText": "A model importing a view, serializer or task; an access rule importing a view; browser code importing server-only code; or anything but URL configuration importing a urls file. The first comes from the architecture overview (models build on common, never the other way). The browser rule is SvelteKit's own. Type-only imports are drawn but harmless.",
+ "layerShort": "models or access rules reaching up, or browser code reaching server code",
+ "layerNote": "A red outline marks an import that reaches up: a model into a view, or a browser module into `lib/server`.",
+ "guard": {
+  "name": "permission classes"
+ },
+ "events": {
+  "ignore": [
+   "msg",
+   "Org.lead_reminder_since",
+   "Profile.lead_alerts_email",
+   "pre_merge"
+  ]
+ },
+ "facts": {
+  "ownSchema": "^backend/([^/]+)/"
+ },
+ "cfg": {
+  "modulesLede": "Every import between the scanned backend and web files. The web app and the API share no code; they meet over HTTP. The Flutter mobile app is not scanned."
+ }
+}

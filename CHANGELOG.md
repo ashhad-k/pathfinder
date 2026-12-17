@@ -1,0 +1,40 @@
+# Changelog
+
+## 2.1.0
+
+- At a glance opens as a mind map grouped by feature.
+- Diagram boxes size themselves to their text; long folder names break after `/`, `_`, `-` and `.`.
+- Full screen button on Start here diagrams, the mind map, branch tree, load map and walk-through diagram.
+- Line numbers of four or more digits no longer wrap in code blocks; the mind map legend no longer covers the pager.
+
+## 2.0.0
+
+- At a glance replaces the Control room and the Code map. Its default view, Layers, stacks every file by layer in request order; one toolbar holds grouping, view, search, filters and more. Old `#map` addresses open At a glance.
+- One name per file across the page, and one computed sentence saying what each file is.
+- Nothing opens on hover; the function sidebar opens on click.
+- File panel rebuilt as foldable sections. City: paired screen files share a lot, large folders split into districts, labels no longer overlap, toolbar menus.
+- Source documents: the build embeds the documents that requirements and the overview cite, and the page has a reader for them.
+- Tour bar with named parts and steps; walk-through controls above the diagram.
+- Build: Python files of kind `other` become `app logic` or `boilerplate` (`kinds.splitOther: false` in the profile turns this off). Lanes of the Layers view can be set with `cfg.lanes`.
+- Retired Code map code removed from the template.
+
+## 1.1.0
+
+- Services view: the storage, databases, queues, email, sign-in and other outside services the code reaches, the parts of the code that call each one, the operations seen, resources declared in CDK, Terraform or CloudFormation files, and the names of the settings that point at them.
+- Start here gains a computed slide for the same picture.
+- New script `rp_services.py`, called by the build.
+
+## 1.0.0
+
+First public release.
+
+- Start here: a tour of architecture diagrams and first steps, moved through with the arrow keys.
+- Control room, 3D code city with a summary, code map, modules and packages graphs.
+- Flow walk-throughs with the cited code typed out, a quiz and trace-to-the-end.
+- Business requirements with a verdict per rule and verified code references.
+- Route and permission map, event bus.
+- Function sidebar with a caller graph and the code.
+- Facts: tables (SQL, Prisma, Rails, Django models), settings, tests.
+- Five themes the reader can switch between: Mint Studio (default), Graphite, Blueprint, Signal, Classic.
+- Writing rules for authored text and a wording check in the build.
+- Scripts: scan, build, query, merge notes, relocate citations, headless page check.
