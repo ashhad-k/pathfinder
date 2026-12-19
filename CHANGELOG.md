@@ -1,5 +1,14 @@
 # Changelog
 
+## Unreleased
+
+- Three new themes from the Theme Lab, each with a light and a dark version: SourcePermit flat (now the default), Blueprint (`blueprintlab`, a glass remake of Blueprint) and Leadora (Urbanist, soft glass cards, black pills and coral). The five existing themes and System stay as they were.
+- With a new theme on, the sidebar becomes an app panel: brand, a repository card, the nav, a review-progress card, and a footer row with three theme dots and a light/dark switch.
+- The mind map draws its labels in the theme's text colour, so they stay readable on dark themes.
+- Diagrams keep the same margin on every side, so group labels no longer touch the top edge.
+- The tour hint is shorter, is announced to screen readers, and the arrow buttons name their keys.
+- `tools/gen_system_theme.py` splits nested selector lists correctly and skips rules scoped to other themes.
+
 ## 2.1.0
 
 - At a glance opens as a mind map grouped by feature.
