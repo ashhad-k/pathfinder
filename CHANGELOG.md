@@ -8,6 +8,12 @@
 - Diagrams keep the same margin on every side, so group labels no longer touch the top edge.
 - The tour hint is shorter, is announced to screen readers, and the arrow buttons name their keys.
 - `tools/gen_system_theme.py` splits nested selector lists correctly and skips rules scoped to other themes.
+- With a new theme on, every view shares one header: a breadcrumb row (Home > Page; the repository and commit on Start here), the page title, and first-level tabs in an underlined row. Toggles such as 3D/Flat stay inside their cards. The repository card moves from the sidebar to the Start here breadcrumb.
+- Long pages get a frosted section bar once the title scrolls away: page name, section links with counts, Top and search. Jumps flash the target, focus its heading and update the address, so Back returns. On small screens the sections become a menu and a back-to-top button appears.
+- Search lists matches on the current page first.
+- Routes and Events stat tiles become filter chips, with an "All clear" note for zero counts.
+- The four find boxes behave the same: Enter opens the first match, Escape clears.
+- Diagrams keep 24px inner padding and a 10px node radius. Start here no longer repeats its tabs when you come back to it.
 
 ## 2.1.0
 
