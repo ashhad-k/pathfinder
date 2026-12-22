@@ -420,11 +420,11 @@ def coverage(snap):
             '' if st == 'ok' else ('Fix the references that were not found. ' if bad else '') + ('Cite exact lines so references verify. ' if ev.get('verified', 0) < 0.7 * tot else '') + ('Write at least five flows; eight to twelve cover a large codebase well (see worklist.md for candidates).' if len(flows) < 5 else ''))
     else:
         row('Flows: walk-throughs and quiz', 'empty', 'none written yet', 'Write flows.json: the walk-throughs are authored, not scanned. Start from the candidates in worklist.md and follow references/flows.md.')
-    # start here
+    # dashboard
     ov = snap.get('overview') or {}; dg = ov.get('diagrams') or []
     have = [bool(ov.get('what') and len(ov['what']) >= 60), len(dg) >= 2, bool(ov.get('run')), bool((ov.get('first') or {}).get('flows') or (ov.get('first') or {}).get('files')), bool(ov.get('terms') or any(q.get('terms') for q in snap.get('reqs') or []))]
     miss = [name for ok_, name in zip(have, ('what the system is', 'at least two authored diagrams (system context first)', 'how to run it', 'what to read first', 'the team\'s vocabulary')) if not ok_]
-    row('Start here: overview, diagrams, first steps', 'ok' if not miss else 'thin', f'{len(dg)} authored diagrams and three computed ones; ' + ('overview written' if ov.get('what') else 'no overview written') + f'; run steps for {len(ov.get("run") or [])} parts; {len(ov.get("terms") or [])} terms',
+    row('Dashboard: overview, diagrams, first steps', 'ok' if not miss else 'thin', f'{len(dg)} authored diagrams and three computed ones; ' + ('overview written' if ov.get('what') else 'no overview written') + f'; run steps for {len(ov.get("run") or [])} parts; {len(ov.get("terms") or [])} terms',
         '' if not miss else 'Write overview.json following references/overview.md. Still missing: ' + '; '.join(miss) + '.')
     # business requirements
     reqs = snap.get('reqs') or []

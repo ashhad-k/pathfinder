@@ -1,6 +1,6 @@
-# The Start here view (overview.json)
+# The Dashboard view (overview.json)
 
-Start here is the page's front door. A person who has never seen the codebase lands on it and should leave knowing what the system is, how its big pieces fit, what it is built with, how to run it, and what to read next. It holds block diagrams, a short written overview and a numbered list of first steps.
+The Dashboard is the page's front door. A person who has never seen the codebase lands on it and should leave knowing what the system is, how its big pieces fit, what it is built with, how to run it, and what to read next. It holds block diagrams, a short written overview and a numbered list of first steps.
 
 Three diagrams are computed from the scan and are always there: where the code lives, how the kinds of code depend on each other, and the technology the code imports. They are accurate but shallow: the scan cannot know which box is a user, which service is outside the system, or why it is built this way. `overview.json` adds what only an author can.
 
@@ -109,7 +109,7 @@ Give a diagram `layers` in place of `n` and `e` and it is drawn as horizontal ba
 
 An item with a number `v` is drawn as a bar scaled within its layer; use the number of files that import the package (`query.py file` and the Packages view give it, or read `modules.ext` in the snapshot) and link it with `go: "#packages/<name>"`. An item without `v` is a chip: use it for what is configured but never imported, such as a database server, a build tool or a host. A layer with `"share": 1` draws its items as one bar split by share. Layers get an icon from their name (browser, API, data, models, testing, hosting); set `"icon"` to choose one.
 
-Each diagram is one slide of the Start here tour, and `tab` is its short name in the tour's list. Every diagram also carries a line icon chosen from its id and title; set `"icon"` on a diagram to pick it: `context`, `pipeline`, `components`, `paths`, `access`, `stack`, `db`, `folder`, `graph`, `chip`, `server`, `cloud`, `screen`, `test`, `spark`, `users`, `map`.
+Each diagram is one slide of the Dashboard tour, and `tab` is its short name in the tour's list. Every diagram also carries a line icon chosen from its id and title; set `"icon"` on a diagram to pick it: `context`, `pipeline`, `components`, `paths`, `access`, `stack`, `db`, `folder`, `graph`, `chip`, `server`, `cloud`, `screen`, `test`, `spark`, `users`, `map`.
 
 ## Diagrams: which to draw
 

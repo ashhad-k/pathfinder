@@ -8,7 +8,7 @@ Reads from the knowledge dir:
     notes.json    {"path#exportName": {"s": "...", "cb": "...", "bc": "..."}}  notes on exports
     flows.json    [ {id, title, part, sub, lanes, steps}, ... ]                walk-throughs
     requirements.json  [ {id, title, area, need, how, rules: [{r, is, ev}]}, ... ]  business requirements and the code behind each rule
-    overview.json      {what, diagrams: [{id, title, n, e}], run, first, terms, conventions, envs}   the Start here view
+    overview.json      {what, diagrams: [{id, title, n, e}], run, first, terms, conventions, envs}   the Dashboard view
     extra.json    hand corrections: routes, events, eventNotes, nodes, code, cfg
 Writes:
     snapshot.json       the complete snapshot (also what "Compare with an earlier snapshot" loads)

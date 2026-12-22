@@ -5,7 +5,7 @@ Knowledge files for https://github.com/MicroPyramid/Django-CRM at commit `f63fe8
 | File | What it holds |
 |---|---|
 | `profile.json` | Kinds of code, feature slices, layer rules, what counts as a permission check |
-| `overview.json` | The Start here tour: six diagrams, run commands, terms, conventions |
+| `overview.json` | The Dashboard tour: six diagrams, run commands, terms, conventions |
 | `flows.json` | Six walk-throughs, 44 steps, each citing file, line and text |
 | `requirements.json` | Seven business requirements, 43 rules with a verdict each |
 | `notes.d/`, `notes.json` | What 187 functions and classes do and why the business needs them |

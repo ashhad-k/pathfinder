@@ -58,4 +58,4 @@ These are fine when they are literally true and specific, and filler otherwise: 
 
 ## Before you hand off
 
-Read every title on the Start here tour in order, then every flow and requirement title. If two of them have the same shape (count plus noun, "how X works", "X and Y"), rewrite some so each is the plainest label for its own content.
+Read every title on the Dashboard tour in order, then every flow and requirement title. If two of them have the same shape (count plus noun, "how X works", "X and Y"), rewrite some so each is the plainest label for its own content.

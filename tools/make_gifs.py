@@ -43,6 +43,7 @@ async def main(only):
             await js("document.querySelectorAll('#tsegs .tseg')[11].click()"); await shot(10)
         async def s_control():
             await go('#control',1600); await shot(10)
+            await js("document.querySelector('#v-control [data-qview=layers]').click()"); await shot(8)
             await js("document.querySelector('#v-control .fmtile').click()"); await shot(12)
             await pg.mouse.wheel(0,300); await shot(6)
             await js("(document.querySelectorAll('#v-control .fmchip')[2] || document.querySelector('#v-control .fmchip')).click()"); await shot(16)

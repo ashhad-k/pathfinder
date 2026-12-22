@@ -17,9 +17,9 @@ One section per menu entry. For each: what the reader gets, which snapshot field
 
 ---
 
-## 0. Start here
+## 0. Dashboard (was Start here)
 
-The landing view, built as a tour: one slide at a time, moved through with the arrow buttons, the left and right keys, or a bar of segments grouped into Intro, The big picture, From the scan and Getting started. A counter opens the list of all slides. The first slide carries the written overview and the headline numbers. Each diagram is a slide with its heading and notes beside the picture on a wide screen and around it on a narrow one. The remaining slides are the first steps: the vocabulary, the walk-throughs to follow first, the run commands, the requirements, the files to open first, the team's conventions, environments and people, and where to go next. `#start/<slide id>` opens a slide directly.
+The landing view, built as a tour: one slide at a time, moved through with the arrow buttons, the left and right keys, or its sections: Intro, The big picture, From the scan and Getting started. The sections are nested under Dashboard in the menu (`#navsub`), and show as tabs on the page only when the menu is folded to icons or the screen is narrow. A counter opens the list of all slides. The first slide carries the written overview, the headline numbers, up to four rules that are not fully met (from `reqs[].rules[].is`), and a card per section listing its steps. Each diagram is a slide with its heading and notes beside the picture on a wide screen and around it on a narrow one. The remaining slides are the first steps: the vocabulary, the walk-throughs to follow first, the run commands, the requirements, the files to open first, the team's conventions, environments and people, and where to go next. `#start/<slide id>` opens a slide directly; `#dashboard` opens the first one.
 
 Reads `overview` (from `overview.json`) for the text, authored diagrams and first steps. Three diagrams are computed in the page: the largest folders (`modules.nodes[].p`), imports between kinds of code (`modules.edges`, layer rules for the dashed red arrows) and languages and most-imported packages (`scan.languages`, `nodes[].ext`). Terms come from `overview.terms` and every requirement's `terms`. A diagram with `layers` is drawn as a horizontal technology stack with bars for imported packages; the computed technology diagram uses the same form. Tabs, headline numbers and each first step carry line icons; run commands have a copy button. Diagram boxes with `go` navigate inside the page. Filled when the overview, at least two authored diagrams, run steps, first reads and some vocabulary are present; without `overview.json` the computed diagrams and a generic list still show. See `overview.md`.
 
@@ -190,7 +190,7 @@ The Services view lists the storage, databases, queues, email, sign-in, secrets,
 - Tiles count services by kind. The map puts the parts of the code on the left and the services on the right. An orange line means at least one file there writes or sends; a teal line means the files only read. Line width follows the number of files.
 - A service with a dashed border is declared in infrastructure files (CDK, Terraform, CloudFormation or SAM) and is not called from scanned code.
 - Selecting a service opens the operations seen (for example `PutObject`, presigned links), each file that calls it, how many other files reach it through that file, the resources declared for it with file and line, the names of settings that point at it, and the walk-throughs that pass through those files. Setting values are never read or shown.
-- `#services/<id>` opens a service directly. Start here gains a computed slide, "What the code talks to", whose boxes link there.
+- `#services/<id>` opens a service directly. The Dashboard gains a computed slide, "What the code talks to", whose boxes link there.
 - The detection is pattern-based. It reports where the code names a service, not what is deployed. Say so if the user asks whether the list is complete.
 
 ## Source documents
@@ -210,5 +210,5 @@ After the scanner's kind rules (`kinds.rules` in `profile.json`) have run, the b
 
 ## Full screen and box sizes
 
-- Every Start here diagram, the mind map, branch tree and load map, and the walk-through diagram carry a **Full screen** button. It uses the browser's full screen and falls back to an overlay inside a frame. Escape or the button closes it.
+- Every Dashboard diagram, the mind map, branch tree and load map, and the walk-through diagram carry a **Full screen** button. It uses the browser's full screen and falls back to an overlay inside a frame. Escape or the button closes it.
 - Diagram boxes size themselves: a box is as wide as its longest word needs (188 to 264 px) and as tall as its wrapped text. Long names break after `/`, `_`, `-` and `.`. Keep box titles short anyway; three lines is the limit.

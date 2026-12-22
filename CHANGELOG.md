@@ -11,9 +11,19 @@
 - With a new theme on, every view shares one header: a breadcrumb row (Home > Page; the repository and commit on Start here), the page title, and first-level tabs in an underlined row. Toggles such as 3D/Flat stay inside their cards. The repository card moves from the sidebar to the Start here breadcrumb.
 - Long pages get a frosted section bar once the title scrolls away: page name, section links with counts, Top and search. Jumps flash the target, focus its heading and update the address, so Back returns. On small screens the sections become a menu and a back-to-top button appears.
 - Search lists matches on the current page first.
-- Routes and Events stat tiles become filter chips, with an "All clear" note for zero counts.
+- Routes and Events filters, file panel numbers, the city summary and package facts share one tile: number first, orange for a problem, a ring while filtering, dashed at zero.
 - The four find boxes behave the same: Enter opens the first match, Escape clears.
 - Diagrams keep 24px inner padding and a 10px node radius. Start here no longer repeats its tabs when you come back to it.
+- Diagrams gain zoom controls, drag to pan, a slim scrollbar and a dot grid. Full screen inside a frame no longer renders inside the card.
+- The load map at file level is a ruler: symbols sit at their real lines, with a full list underneath.
+- The scatter chart uses one log scale for the whole codebase and shades the corner to review first.
+- Tables with 60 or more rows show 50 at a time and scroll with the page.
+- An open drawer closes whenever the page changes. The event bus stays in view when stepping between groups, and the At a glance menus stay inside the card.
+- Count badges have one look, and the focus ring no longer shows after a click.
+- Start here is now the Dashboard. Its sections (Intro, The big picture, From the scan, Getting started) are nested under it in the menu, in a group that folds. The step counter and arrows sit beside the title. Old `#start` addresses still work.
+- The Dashboard's first page lists the rules that are not fully met and links to every step.
+- Fixed: the step counter went blank after leaving the page and coming back.
+- A tighter menu and progress card, and a menu that takes one row on a phone.
 
 ## 2.1.0
 

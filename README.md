@@ -4,7 +4,7 @@
 
 It answers the questions a reviewer or new joiner actually has: what is this system, where should I look first, how does a request travel through it, and does the code do what the business asked?
  
-![The Start here tour, moved through with the arrow keys](docs/img/start.gif)
+![The Dashboard tour, moved through with the arrow keys](docs/img/start.gif)
 
 ## Why it is more than diagrams
 
@@ -19,7 +19,7 @@ Ten views, in the order of the page's menu. The recordings are from the [Django-
 
 | View | What it answers |
 |---|---|
-| [**Start here**](#start-here) | What is this system, and how do I get going? A tour of architecture diagrams and first steps, moved through with the arrow keys. |
+| [**Dashboard**](#dashboard) | What is this system, and how do I get going? An overview with the rules that need attention, then a tour of architecture diagrams and first steps, moved through with the arrow keys. |
 | [**At a glance**](#at-a-glance) | How is the code laid out, and where should I look first? Every file by layer, in request order, with its review rank and the reason. |
 | [**City**](#city) | What does the whole thing look like? Files as buildings, coloured by kind of code, that you can turn, select and walk into. |
 | [**Flows**](#flows) | How does a real request travel through the code? Step by step, with the code behind each step. |
@@ -30,7 +30,7 @@ Ten views, in the order of the page's menu. The recordings are from the [Django-
 | [**Modules**](#modules) | Who imports whom, and where are the cycles and layer breaks? |
 | [**Packages**](#packages) | Which third-party packages are used, and by which files? |
 
-### Start here
+### Dashboard
 
 What is this system, and how do I get going? A tour of architecture diagrams and first steps, moved through with the arrow keys. The recording at the top of this page shows it.
 

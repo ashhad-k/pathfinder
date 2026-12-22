@@ -36,7 +36,7 @@ async def run(a):
         print('  data  ', counts)
         before = len(errs); await pg.goto(url + '#start'); await pg.wait_for_timeout(1200)
         tabs = await js("document.querySelectorAll('#tsegs .tseg').length")
-        ok('start here: a tour of slides', len(errs) == before and tabs >= 3 and await js("document.querySelectorAll('#tslide .stfact').length") >= 3, f'{tabs} slides'); await shot('start')
+        ok('dashboard: a tour of slides', len(errs) == before and tabs >= 3 and await js("document.querySelectorAll('#tslide .stfact').length") >= 3, f'{tabs} slides'); await shot('start')
         drawn = 0
         for i in range(tabs):
             await js(f"document.querySelectorAll('#tsegs .tseg')[{i}].click()"); await pg.wait_for_timeout(380)
@@ -47,6 +47,12 @@ async def run(a):
         await pg.keyboard.press('ArrowRight'); await pg.wait_for_timeout(350)
         second = await js("document.querySelector('#tcount').textContent"); await js("document.querySelector('#tprev').click()"); await pg.wait_for_timeout(350)
         ok('arrow keys and buttons move through the tour', second.startswith('02') and (await js("document.querySelector('#tcount').textContent")).startswith('01'), second)
+        await js("document.querySelectorAll('#tsegs .tseg')[0].click()"); await pg.goto(url + '#modules'); await pg.wait_for_timeout(500); await pg.goto(url + '#start'); await pg.wait_for_timeout(600)
+        ok('dashboard: the counter is right after coming back', (await js("document.querySelector('#tcount').textContent")).startswith('01'))
+        secs = await js("[document.querySelectorAll('#navsub a').length, document.querySelectorAll('.tsec').length]")
+        await js("[...document.querySelectorAll('#navsub a')].pop().click()"); await pg.wait_for_timeout(500)
+        ok('dashboard: its sections are nested in the menu', secs[0] == secs[1] and secs[0] >= 2 and await js("(() => { const a = document.querySelector('#navsub a[aria-current=page]'); return !!a && a === [...document.querySelectorAll('#navsub a')].pop() && document.querySelector('#sttitle').textContent === a.dataset.sec; })()"), f'{secs[0]} sections')
+        await js("document.querySelectorAll('#tsegs .tseg')[0].click()"); await pg.wait_for_timeout(300)
         ok('headline numbers and slides carry icons', await js("document.querySelectorAll('.stfact .sico').length") >= 3 and await js("document.querySelectorAll('#tslide .kick .sico').length") >= 1)
         wide = await js("Math.max(0, ...[...document.querySelectorAll('#stbody .sico')].map((e) => e.getBoundingClientRect().width))")
         ok('icons keep their size', wide <= 30, f'widest {wide}px')
