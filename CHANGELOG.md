@@ -24,6 +24,16 @@
 - The Dashboard's first page lists the rules that are not fully met and links to every step.
 - Fixed: the step counter went blank after leaving the page and coming back.
 - A tighter menu and progress card, and a menu that takes one row on a phone.
+- One scrollbar everywhere: a pill in its own track, 10px in from the edge on panels and diagrams, 4px on lists, code and tables. It no longer cuts rounded corners. Firefox keeps its own thin bar.
+- Diagram zoom, reset and full screen are one bar floating top right inside the diagram, instead of a row above it. Drag its handle to move it, or use the arrow keys; double-click or Home puts it back. Each diagram remembers its own place.
+- Fixed: a zoomed walk-through diagram shrank when it went to full screen.
+- One set of font sizes in every theme, light and dark: 13px text, 22px page titles, 11px buttons and small text, 10px labels. The sizes are `--fs-*` tokens, so a change in one place reaches every theme. Fonts, weights and colours stay as they were.
+- Diagrams, charts and progress bars use one soft palette (green, lime, yellow, sand, amber, rose) with a matching deep text tone and pale ground for each, in light and dark. Requirement tags and rule borders use the same pairs. Packages keep their own kind colours.
+- Small titles (tile labels, table headers, status tags, section labels) are upper case with letter spacing.
+- The step menu ("08 / 19") opens above the page instead of behind it.
+- Side panels share one look: the kind in colour at the top with its icon, stat tiles with tinted icons, buttons with icons, and sections as cards on one spacing scale (20px around, 16px between). A closed section is a flat row with a grey icon; an open one lifts into a card in its own colour. The City panel gets the same look, with "Imported by" and "Imports" as chips coloured by kind, and shows the file's own kind.
+- Side panels gain chips and a filter for their rows, a code preview on rows (the eye button), reviewed ticks with progress per section, previous and next arrows (also `[` and `]`), and stat tiles that jump to their section. `/` focuses the filter. The package card has the same look.
+- The City has the floating zoom bar: + and - move the camera, the percentage resets the view, and it moves clear of an open panel. Flat mode keeps only the handle and full screen. The city's hover card no longer covers the open panel.
 
 ## 2.1.0
 
